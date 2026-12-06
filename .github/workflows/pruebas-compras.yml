@@ -74,7 +74,7 @@ jobs:
           retention-days: 7
   pruebas:
     if: github.event_name == 'workflow_dispatch'
-    needs: seguridad
+    needs: []
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -128,7 +128,7 @@ jobs:
           if-no-files-found: ignore
   worker:
     if: github.event_name == 'workflow_dispatch'
-    needs: seguridad
+    needs: []
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
