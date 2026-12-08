@@ -3,6 +3,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    # Regresión completa cada domingo a las 08:00 UTC (02:00 en Costa Rica): detecta avisos de
+    # seguridad nuevos y cambios del entorno aunque nadie haya subido código.
+    - cron: '0 8 * * 0'
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,5 +1,8 @@
 name: Comprobación breve de producción
 on:
+  schedule:
+    # Todos los días a las 12:00 UTC (06:00 en Costa Rica), antes del horario de ventas.
+    - cron: '0 12 * * *'
   workflow_dispatch:
 permissions:
   contents: read
