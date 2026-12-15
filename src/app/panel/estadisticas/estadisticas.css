@@ -48,3 +48,10 @@
 .actividad-linea li{display:grid;grid-template-columns:minmax(84px,auto) minmax(0,1fr);gap:14px;padding:9px 0;border-top:1px solid #e6edf2;overflow-wrap:anywhere}
 .actividad-linea time{font-variant-numeric:tabular-nums;color:#536b7c;font-size:.85rem}
 @media(max-width:650px){.actividad-filtros .actividad-termino{grid-column:auto}.actividad-linea li{grid-template-columns:1fr;gap:2px}}
+/* Actividad: filas en bloque (nombre arriba, detalle abajo) para que ningún texto se parta ni se corte */
+.estadisticas-actividad .estadisticas-lista li{display:block;overflow-wrap:anywhere}
+.estadisticas-actividad .estadisticas-lista li>a{display:inline;overflow-wrap:break-word;word-break:normal}
+.estadisticas-actividad .estadisticas-lista li small{display:block;margin-top:4px;text-align:left}
+.actividad-recorrido{font-size:.92rem}.actividad-recorrido h3{font-size:1.05rem}.actividad-linea strong{font-weight:650}
+@media(max-width:650px){.actividad-filtros{grid-template-columns:1fr}.actividad-filtros .actividad-marca{min-height:44px}}
+.actividad-acciones{grid-column:1/-1}

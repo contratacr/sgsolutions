@@ -70,5 +70,7 @@ export async function actividadPanel(f:FiltrosActividad,limite=25){
   f.visitante?db.rpc('recorrido_visitante',{p_visitante:f.visitante}):Promise.resolve({data:null,error:null})
  ]);
  if(lista.error||busquedas.error||recorrido.error){console.error('ACTIVIDAD_NO_DISPONIBLE',lista.error?.code??busquedas.error?.code??recorrido.error?.code);return null;}
+ const ld=lista.data as {filas?:unknown}|null;
+ if(!ld||!Array.isArray(ld.filas)||!Array.isArray(busquedas.data)||(f.visitante&&recorrido.data!==null&&!Array.isArray((recorrido.data as {eventos?:unknown}).eventos))){console.error('ACTIVIDAD_RESPUESTA_INVALIDA');return null;}
  return {lista:lista.data as {filas:VisitanteResumen[];hay_mas:boolean},busquedas:busquedas.data as BusquedaReciente[],recorrido:recorrido.data as {resumen:VisitanteResumen;eventos:EventoRecorrido[]}|null};
 }
