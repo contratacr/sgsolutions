@@ -7,6 +7,7 @@
 @keyframes gorro-cae{from{transform:translateY(-14px);opacity:0}30%{opacity:1}to{transform:translateY(0);opacity:1}}
 @keyframes gorro-asiento{from{transform:rotate(-1.5deg)}to{transform:rotate(1.5deg)}}
 @keyframes gorro-bola{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
-.nieve-navidena{position:fixed;inset:0;width:100vw;height:100dvh;z-index:70;pointer-events:none;opacity:1;transition:opacity 1.4s ease-out}
+.nieve-navidena{position:fixed;top:10px;left:0;width:100vw;height:100dvh;z-index:70;pointer-events:none;opacity:1;transition:opacity 1.4s ease-out}
 .nieve-navidena[data-saliendo]{opacity:0}
 @media(prefers-reduced-motion:reduce){.gorro-navideno[data-listo],.gorro-navideno[data-cae],.gorro-bola{animation:none}.nieve-navidena{display:none}}
+.navegacion .logo-navideno{margin-top:10px}
