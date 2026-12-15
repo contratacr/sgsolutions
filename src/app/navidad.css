@@ -9,5 +9,7 @@
 @keyframes nieve-caer{0%{transform:translate3d(var(--x),-24px,0);opacity:0}6%{opacity:var(--a)}78%{opacity:var(--a)}100%{transform:translate3d(var(--x),calc(100dvh + 24px),0);opacity:0}}
 @keyframes nieve-deriva{from{transform:translate3d(calc(var(--dd)*-1),0,0) rotate(var(--r0)) scale(var(--s))}to{transform:translate3d(var(--dd),0,0) rotate(var(--r1)) scale(var(--s))}}
 .nieve-navidena[data-saliendo]{opacity:0}
-@media(prefers-reduced-motion:reduce){.gorro-bola{animation:none}.nieve-navidena{display:none}}
+@media(prefers-reduced-motion:reduce){.gorro-bola{animation:none}}
+.nieve-navidena[data-calma]{animation:nieve-entra .6s ease-out}
+@keyframes nieve-entra{from{opacity:0}}
 .navegacion .logo-navideno{margin-top:10px}

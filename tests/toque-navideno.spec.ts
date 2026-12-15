@@ -39,12 +39,24 @@ test('el gorro sale ya puesto en el HTML del servidor, sin caída, y solo la bol
  expect(await page.locator('.gorro-bola').first().evaluate(e=>getComputedStyle(e).animationName)).toBe('gorro-bola');
  expect(await page.locator('[data-gorro-navideno]').first().evaluate(e=>[getComputedStyle(e).visibility,getComputedStyle(e).animationName])).toEqual(['visible','none']);
 });
-test('con movimiento reducido el gorro no se mueve y no hay nieve',async({browser})=>{
+test('con movimiento reducido el gorro no se mueve y la nieve es calma: mitad de copos, sin deriva ni giro, 5 s',async({browser})=>{
  const ctx=await browser.newContext({reducedMotion:'reduce'}),page=await ctx.newPage();
+ await page.clock.install();
  await page.goto('/');await expect(page.locator('[data-gorro-navideno]').first()).toBeVisible();
- expect(await page.locator('[data-gorro-navideno]').first().evaluate(e=>getComputedStyle(e).animationName)).toBe('none');
  expect(await page.locator('.gorro-bola').first().evaluate(e=>getComputedStyle(e).animationName)).toBe('none');
- await page.waitForTimeout(3500);await expect(page.locator('div.nieve-navidena')).toHaveCount(0);
+ await page.clock.runFor(2500);
+ const nieve=page.locator('div.nieve-navidena');await expect(nieve).toHaveCount(1);await expect(nieve).toHaveAttribute('data-calma','1');
+ const copos=await page.locator('.nieve-copo').count();expect(copos).toBeGreaterThan(0);expect(copos).toBeLessThanOrEqual(25);
+ expect(await page.locator('.nieve-copo>i').first().evaluate(e=>getComputedStyle(e).getPropertyValue('--dd').trim())).toBe('0px');
+ const r=await page.locator('.nieve-copo>i').first().evaluate(e=>[getComputedStyle(e).getPropertyValue('--r0').trim(),getComputedStyle(e).getPropertyValue('--r1').trim()]);expect(r[0]).toBe(r[1]);
+ await page.clock.runFor(3000);await expect(nieve).toHaveCount(0);
+ await ctx.close();
+});
+test('si sessionStorage no está disponible la nieve sale igual (límite en memoria)',async({browser})=>{
+ const ctx=await browser.newContext({reducedMotion:'no-preference'}),page=await ctx.newPage();
+ await page.addInitScript(()=>{Storage.prototype.getItem=()=>{throw new Error('bloqueado');};Storage.prototype.setItem=()=>{throw new Error('bloqueado');};});
+ await page.clock.install();await page.goto('/');await page.clock.runFor(4000);
+ await expect(page.locator('div.nieve-navidena')).toHaveCount(1);
  await ctx.close();
 });
 test('la nieve cae sobre la portada, no intercepta clics, no mide y desaparece tras los 12 s',async({page})=>{

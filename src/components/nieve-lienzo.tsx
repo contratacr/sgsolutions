@@ -1,6 +1,8 @@
 'use client';
 import {useEffect,useState,type CSSProperties} from 'react';
 const DURACION_S=12,ESPERA_FINAL_MS=8000,DESVANECER_MS=1500;
+// Versión calma para quien pidió reducir el movimiento: mitad de copos, caída ~40 % más lenta, sin deriva ni giro y solo 5 s en total.
+const CALMA_TOTAL_MS=5000;
 type Capa={n:number;nm:number;r:[number,number];caida:[number,number];a:[number,number];desenfoque:number;giro:number;deriva:number};
 // Lejanos: pequeños, tenues y lentos. Cercanos: pocos, algo mayores y con ligero desenfoque. caida = segundos para cruzar la pantalla.
 const CAPAS:Capa[]=[
@@ -34,15 +36,15 @@ function crearSprite(R:number,desenfoque:number,dpr:number){
  dibujarCopo(c,R,'#fff',grosor);
  return {url:s.toDataURL(),tam:lado/dpr};
 }
-function generar():Copo[]{
+function generar(calma:boolean):Copo[]{
  const movil=innerWidth<700,dpr=Math.min(devicePixelRatio||1,2),lista:Copo[]=[];let id=0;
  for(const capa of CAPAS){
   // Tres tamaños por capa: el copo es el mismo dibujo y la imagen se reutiliza.
   const sprites=[0,1,2].map(i=>crearSprite(capa.r[0]+(capa.r[1]-capa.r[0])*(i/2),capa.desenfoque,dpr));
-  for(let i=0;i<(movil?capa.nm:capa.n);i++){
-   const sp=sprites[Math.floor(Math.random()*3)],dur=rnd(...capa.caida),retraso=rnd(0,DURACION_S*.55);
-   const giro=rnd(-capa.giro,capa.giro),r0=rnd(0,360);
-   lista.push({id:id++,sprite:sp.url,tam:sp.tam,x:rnd(0,innerWidth),a:rnd(...capa.a),dur,retraso,vueltas:Math.max(1,Math.ceil((DURACION_S-retraso)/dur)),deriva:rnd(3,6),dd:rnd(.6,1)*capa.deriva*(Math.random()<.5?-1:1),r0,r1:r0+giro,escala:rnd(.9,1.1)});
+  for(let i=0;i<Math.ceil((movil?capa.nm:capa.n)/(calma?2:1));i++){
+   const sp=sprites[Math.floor(Math.random()*3)],dur=rnd(...capa.caida)*(calma?1.4:1),retraso=calma?-rnd(0,dur*.55):rnd(0,DURACION_S*.55);
+   const giro=calma?0:rnd(-capa.giro,capa.giro),r0=rnd(0,360);
+   lista.push({id:id++,sprite:sp.url,tam:sp.tam,x:rnd(0,innerWidth),a:rnd(...capa.a),dur,retraso,vueltas:calma?1:Math.max(1,Math.ceil((DURACION_S-retraso)/dur)),deriva:rnd(3,6),dd:calma?0:rnd(.6,1)*capa.deriva*(Math.random()<.5?-1:1),r0,r1:r0+giro,escala:rnd(.9,1.1)});
   }
  }
  return lista;
@@ -51,16 +53,16 @@ function generar():Copo[]{
  * Nieve ligera hecha con elementos compuestos en la GPU (translate3d y keyframes), sin trabajo por fotograma en JavaScript.
  * ~12 s por sesión: cada copo repite su caída hasta ese tiempo y después termina de bajar; al acabar todos se retira todo.
  */
-export function NieveLienzo(){
+export function NieveLienzo({calma=false}:{calma?:boolean}){
  // Este componente solo se monta en el navegador, después de la carga diferida, por eso puede leer la ventana al iniciar.
- const [copos]=useState<Copo[]>(generar),[fin,setFin]=useState(false),[saliendo,setSaliendo]=useState(false),[terminados,setTerminados]=useState(0);
+ const [copos]=useState<Copo[]>(()=>generar(calma)),[fin,setFin]=useState(false),[saliendo,setSaliendo]=useState(false),[terminados,setTerminados]=useState(0);
  useEffect(()=>{
-  const t2=window.setTimeout(()=>setSaliendo(true),(DURACION_S*1000)+ESPERA_FINAL_MS);
-  const t3=window.setTimeout(()=>setFin(true),(DURACION_S*1000)+ESPERA_FINAL_MS+DESVANECER_MS);
+  const t2=window.setTimeout(()=>setSaliendo(true),calma?CALMA_TOTAL_MS-DESVANECER_MS:(DURACION_S*1000)+ESPERA_FINAL_MS);
+  const t3=window.setTimeout(()=>setFin(true),calma?CALMA_TOTAL_MS:(DURACION_S*1000)+ESPERA_FINAL_MS+DESVANECER_MS);
   const oculta=()=>{if(document.hidden)setFin(true);};
   document.addEventListener('visibilitychange',oculta);
   return()=>{clearTimeout(t2);clearTimeout(t3);document.removeEventListener('visibilitychange',oculta);};
- },[]);
+ },[calma]);
  if(fin||terminados>=copos.length)return null;
- return <div className="nieve-navidena" data-saliendo={saliendo?'1':undefined} aria-hidden="true">{copos.map(p=><span key={p.id} className="nieve-copo" onAnimationEnd={e=>{if(e.target===e.currentTarget)setTerminados(n=>n+1);}} style={{'--x':`${p.x}px`,'--a':p.a,'--t':`${p.tam}px`,animationDuration:`${p.dur}s`,animationDelay:`${p.retraso}s`,animationIterationCount:p.vueltas} as CSSProperties}><i style={{backgroundImage:`url(${p.sprite})`,'--dd':`${p.dd}px`,'--r0':`${p.r0}deg`,'--r1':`${p.r1}deg`,'--s':p.escala,animationDuration:`${p.deriva}s`} as CSSProperties}/></span>)}</div>;
+ return <div className="nieve-navidena" data-saliendo={saliendo?'1':undefined} data-calma={calma?'1':undefined} aria-hidden="true">{copos.map(p=><span key={p.id} className="nieve-copo" onAnimationEnd={e=>{if(e.target===e.currentTarget)setTerminados(n=>n+1);}} style={{'--x':`${p.x}px`,'--a':p.a,'--t':`${p.tam}px`,animationDuration:`${p.dur}s`,animationDelay:`${p.retraso}s`,animationIterationCount:p.vueltas} as CSSProperties}><i style={{backgroundImage:`url(${p.sprite})`,'--dd':`${p.dd}px`,'--r0':`${p.r0}deg`,'--r1':`${p.r1}deg`,'--s':p.escala,animationDuration:`${p.deriva}s`} as CSSProperties}/></span>)}</div>;
 }
