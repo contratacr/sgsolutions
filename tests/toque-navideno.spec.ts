@@ -12,10 +12,12 @@ test('la nieve se excluye de compra, pago, pedidos, cuenta y panel',()=>{
  for(const r of ['/finalizar-compra','/finalizar-compra/pedido','/pagar','/pagar/x','/pago','/pedido/abc','/cuenta','/panel','/panel/pedidos','/admin','/acceso'])expect(rutaConNieve(r),r).toBe(false);
  for(const r of ['/','/tienda','/tienda/abc','/soporte','/empresas','/nosotros','/contacto','/casos-de-exito','/terminos'])expect(rutaConNieve(r),r).toBe(true);
 });
-test('el gorro aparece en el logo de la cabecera y del pie, sin interceptar clics',async({page})=>{
+test('el gorro aparece solo en el logo de la cabecera (no en el pie ni en el menú), sin interceptar clics',async({page})=>{
  await page.goto('/');
  const gorros=page.locator('[data-gorro-navideno]');
- await expect(gorros.first()).toBeVisible();expect(await gorros.count()).toBeGreaterThanOrEqual(2);
+ await expect(gorros.first()).toBeVisible();expect(await gorros.count()).toBe(1);
+ await expect(page.locator('header.cabecera [data-gorro-navideno]')).toHaveCount(1);
+ await expect(page.locator('footer [data-gorro-navideno]')).toHaveCount(0);
  await expect(gorros.first()).toHaveAttribute('aria-hidden','true');
  expect(await gorros.first().evaluate(e=>getComputedStyle(e).pointerEvents)).toBe('none');
  const logo=await page.locator('header.cabecera img.logo').boundingBox(),gorro=await gorros.first().boundingBox();
@@ -58,7 +60,7 @@ test('la nieve cae sobre la portada, no intercepta clics, no mide y desaparece t
  expect(await page.evaluate(()=>sessionStorage.getItem('sg-nieve-vista'))).toBe('1');
  await page.clock.runFor(8000);await expect(nieve).toHaveCount(1); // dejó de generar, los que caen terminan de bajar
  await page.clock.runFor(10000);await expect(nieve).toHaveCount(0);
- await page.reload();await page.clock.runFor(5000);await expect(nieve).toHaveCount(0); // una vez por sesión
+ await page.reload();await page.clock.runFor(5000);await expect(nieve).toHaveCount(0); // una vez por sesión: al recargar en la misma pestaña no vuelve a nevar
  expect(medidas.filter(m=>/nieve|navid/i.test(m))).toEqual([]);
 });
 for(const ruta of ['/finalizar-compra','/panel'])test(`no hay nieve en ${ruta}`,async({page})=>{
@@ -67,4 +69,11 @@ for(const ruta of ['/finalizar-compra','/panel'])test(`no hay nieve en ${ruta}`,
  await page.clock.runFor(5000);
  await expect(page.locator('div.nieve-navidena')).toHaveCount(0);
  expect(await page.evaluate(()=>sessionStorage.getItem('sg-nieve-vista'))).toBeNull();
+});
+
+test('en una sesión nueva (otra pestaña sin sessionStorage) vuelve a nevar',async({browser})=>{
+ const ctx=await browser.newContext({reducedMotion:'no-preference'}),page=await ctx.newPage();
+ await page.clock.install();await page.goto('/');await page.clock.runFor(4000);
+ await expect(page.locator('div.nieve-navidena')).toHaveCount(1);
+ await ctx.close();
 });
