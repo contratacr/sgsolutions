@@ -1,0 +1,6 @@
+.logo-navideno{position:relative;display:inline-block;line-height:0;vertical-align:top}
+.gorro-navideno{position:absolute;right:-5%;top:-24%;width:27%;height:auto;pointer-events:none;transform-origin:30% 95%;rotate:14deg;animation:gorro-navideno 4s ease-in-out infinite alternate;filter:drop-shadow(0 1px 1.5px #0005)}
+@keyframes gorro-navideno{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+.nieve-navidena{position:fixed;inset:0;width:100vw;height:100dvh;z-index:70;pointer-events:none;opacity:1;transition:opacity 1.4s ease-out}
+.nieve-navidena[data-saliendo]{opacity:0}
+@media(prefers-reduced-motion:reduce){.gorro-navideno{animation:none}.nieve-navidena{display:none}}
