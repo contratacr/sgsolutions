@@ -54,6 +54,9 @@ jobs:
       - name: Validar contadores agregados y exclusión de administradores en PostgreSQL efímero
         if: github.event_name == 'workflow_dispatch'
         run: node tests/sql/estadisticas-panel.mjs
+      - name: Validar actividad por visitante, retención y permisos en PostgreSQL efímero
+        if: github.event_name == 'workflow_dispatch'
+        run: node tests/sql/actividad-visitantes.mjs
       - name: Validar permisos, relaciones y archivos de soporte en PostgreSQL efímero
         if: github.event_name == 'workflow_dispatch'
         run: node tests/sql/soporte-panel.mjs

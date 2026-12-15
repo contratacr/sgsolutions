@@ -10,7 +10,7 @@ import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {recordarRetornoTienda} from '@/lib/retorno-tienda';
 import {leerUrlTienda,parametrosApiTienda,parametrosUrlTienda,urlConSeleccionTienda,type EstadoUrlTienda} from '@/lib/url-tienda';
-import {medir} from '@/lib/analitica-cliente';
+import {medir,medirBusqueda} from '@/lib/analitica-cliente';
 import {EsqueletoCatalogo} from './esqueletos';
 import {AsesoriaWhatsApp} from './asesoria-whatsapp';
 
@@ -169,7 +169,7 @@ export function Catalogo({inicial,estadoInicial}:{inicial:PaginaCatalogo;estadoI
   if(consulta===consultaInicial.current&&intento===0)return;
   consultaInicial.current='';
   const abort=new AbortController();
-  const timer=setTimeout(()=>consultarJsonCatalogo<PaginaCatalogo>(`/api/catalogo?${consulta}`,abort.signal).then((d:PaginaCatalogo)=>{if(abort.signal.aborted)return;ultimaRecarga.current=Date.now();setRespuesta({consulta,datos:d});const q=new URLSearchParams(consulta).get('q')??'';if(q&&q!==ultimaBusquedaMedida.current){ultimaBusquedaMedida.current=q;medir('busqueda');if(d.total===0)medir('busqueda_vacia');}else if(!q)ultimaBusquedaMedida.current='';if(new URLSearchParams(consulta).get('q'))recordarExploracion(d.productos.slice(0,4).map(p=>p.id));if(new URLSearchParams(consulta).get('q'))d.productos.slice(0,10).forEach(p=>medir('busqueda_producto',p.id));recordar(d.productos);setError('');}).catch(()=>{if(!abort.signal.aborted)setError(consulta);}),aplicados.busqueda||aplicados.min||aplicados.max?180:0);
+  const timer=setTimeout(()=>consultarJsonCatalogo<PaginaCatalogo>(`/api/catalogo?${consulta}`,abort.signal).then((d:PaginaCatalogo)=>{if(abort.signal.aborted)return;ultimaRecarga.current=Date.now();setRespuesta({consulta,datos:d});const q=new URLSearchParams(consulta).get('q')??'';if(q&&q!==ultimaBusquedaMedida.current){ultimaBusquedaMedida.current=q;medir('busqueda');if(d.total===0)medir('busqueda_vacia');medirBusqueda(q,d.total);}else if(!q)ultimaBusquedaMedida.current='';if(new URLSearchParams(consulta).get('q'))recordarExploracion(d.productos.slice(0,4).map(p=>p.id));if(new URLSearchParams(consulta).get('q'))d.productos.slice(0,10).forEach(p=>medir('busqueda_producto',p.id));recordar(d.productos);setError('');}).catch(()=>{if(!abort.signal.aborted)setError(consulta);}),aplicados.busqueda||aplicados.min||aplicados.max?180:0);
   return ()=>{clearTimeout(timer);abort.abort();};
  },[consulta,recordar,intento,aplicados.busqueda,aplicados.min,aplicados.max]);
  const cargando=respuesta?.consulta!==consulta;

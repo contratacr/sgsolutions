@@ -18,7 +18,7 @@ export function Medicion(){
  const tituloRef=useRef<HTMLHeadingElement>(null);
  const ultimaRuta=useRef<string|null>(null),publicidadAnterior=useRef(false),analiticaAnterior=useRef(false),aterrizaje=useRef<Aterrizaje|null>(null),avisoRef=useRef<HTMLElement>(null);
  const ruta=usePathname(),t=useTranslations('Analitica');const abierto=useSyncExternalStore(suscribirPreferenciasMedicion,preferenciasMedicionAbiertas,preferenciasMedicionServidor),[version,setVersion]=useState(0),[ajustes,setAjustes]=useState(false),[analitica,setAnalitica]=useState(true),[publicidad,setPublicidad]=useState(true);
- useEffect(()=>{borrarIdentificadoresMedicion();const abrir=()=>{const p=leerPreferenciasMedicion();setAnalitica(p?.analitica??true);setPublicidad(p?.publicidad??true);setAjustes(true);abrirPreferenciasMedicion();};window.addEventListener('sg-abrir-preferencias',abrir);if(!leerPreferenciasMedicion())abrirPreferenciasMedicion();return()=>window.removeEventListener('sg-abrir-preferencias',abrir);},[]);
+ useEffect(()=>{if(!preferenciasMedicion()?.analitica)borrarIdentificadoresMedicion();const abrir=()=>{const p=leerPreferenciasMedicion();setAnalitica(p?.analitica??true);setPublicidad(p?.publicidad??true);setAjustes(true);abrirPreferenciasMedicion();};window.addEventListener('sg-abrir-preferencias',abrir);if(!leerPreferenciasMedicion())abrirPreferenciasMedicion();return()=>window.removeEventListener('sg-abrir-preferencias',abrir);},[]);
  // Acceptance by browsing (decision of the owner, see docs/campanas-y-conversiones.md). It counts only when the notice
  // was already on screen in this tab and the visitor moves to ANOTHER page; the first view, reloads, an open settings
  // panel, admin pages and the native app never count. Declared before the measurement effect so the new route is measured with consent.
@@ -76,7 +76,7 @@ export function Medicion(){
  function terminarEleccion(permitirPublicidad:boolean){
   const p=leerPreferenciasMedicion();setAnalitica(p?.analitica??true);setPublicidad(p?.publicidad??true);
   if(permitirPublicidad){void sincronizarPublicidad(true,leerAdquisicionPublicidad(aterrizaje.current??undefined));}else{aterrizaje.current=null;void sincronizarPublicidad(false);window.fbq?.('consent','revoke');borrarCookiesMeta();}
-  borrarIdentificadoresMedicion();cerrarPreferenciasMedicion();setAjustes(false);setVersion(v=>v+1);
+  if(!leerPreferenciasMedicion()?.analitica)borrarIdentificadoresMedicion();cerrarPreferenciasMedicion();setAjustes(false);setVersion(v=>v+1);
  }
  function elegir(permitirAnalitica:boolean,permitirPublicidad:boolean,origen:OrigenPreferencia='click'){const preferencia={analitica:permitirAnalitica,publicidad:permitirPublicidad,version:VERSION_PREFERENCIAS_MEDICION,fecha:new Date().toISOString(),origen};guardarPreferenciasMedicion(preferencia);terminarEleccion(permitirPublicidad);}
  // Continuar accepts what is still undecided; a refusal saved earlier is kept. The X does the same on the web; in the native app it only closes.

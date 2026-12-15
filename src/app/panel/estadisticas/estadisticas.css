@@ -28,3 +28,23 @@
 .panel-renovado .estadisticas-campanas .estadisticas-error p{color:inherit;margin:0}
 .panel-renovado .estadisticas-datos{margin-top:var(--p-esp-4)}
 @media(max-width:650px){.panel-renovado .estadisticas-periodos{width:100%}.panel-renovado .estadisticas-periodos a{flex:1 1 auto;padding:8px;font-size:var(--p-texto-xs)}.panel-renovado .estadisticas-indice ul{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.panel-renovado .estadisticas-indice a{white-space:nowrap}}
+
+/* Actividad por visitante */
+.estadisticas-actividad{margin-top:28px;scroll-margin-top:96px;min-width:0}
+.actividad-filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0;align-items:end}
+.actividad-filtros label{display:flex;flex-direction:column;gap:4px;font-size:.82rem;font-weight:650;min-width:0}
+.actividad-filtros input,.actividad-filtros select{min-height:44px;padding:8px 10px;border:1px solid #c9d6df;border-radius:10px;font:inherit;max-width:100%;background:#fff}
+.actividad-filtros .actividad-termino{grid-column:span 2}
+.actividad-filtros .actividad-marca{flex-direction:row;align-items:center;gap:8px;min-height:44px}
+.actividad-filtros .actividad-marca input{min-height:0;width:20px;height:20px}
+.actividad-acciones{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.actividad-acciones button{min-height:44px;padding:8px 18px;border-radius:10px;border:0;background:#0b3d5c;color:#fff;font:inherit;font-weight:650;cursor:pointer}
+.actividad-acciones a,.actividad-paginas a{min-height:44px;display:inline-flex;align-items:center;font-weight:650}
+.actividad-bloques{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;align-items:start}
+.actividad-paginas{display:flex;gap:18px;margin:12px 0 0;flex-wrap:wrap}
+.actividad-alerta{color:#a1362a}.actividad-compra{color:#1d6b3a}
+.actividad-recorrido{margin-top:22px;padding:clamp(14px,2.5vw,22px);border:1px solid #dbe5ec;border-radius:15px;min-width:0}
+.actividad-linea{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:0}
+.actividad-linea li{display:grid;grid-template-columns:minmax(84px,auto) minmax(0,1fr);gap:14px;padding:9px 0;border-top:1px solid #e6edf2;overflow-wrap:anywhere}
+.actividad-linea time{font-variant-numeric:tabular-nums;color:#536b7c;font-size:.85rem}
+@media(max-width:650px){.actividad-filtros .actividad-termino{grid-column:auto}.actividad-linea li{grid-template-columns:1fr;gap:2px}}

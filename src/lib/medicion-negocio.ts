@@ -1,6 +1,7 @@
 import 'server-only';
 import {baseMedicion,permiteMedicionServidor} from './medicion-servidor';
 import {contextoActual,idMedicion,encolarPublicidad} from './publicidad-servidor';
+import {registrarPedidoActividad} from './actividad-servidor';
 import type {ContextoPublicidad,HitoNegocio,HitoNavegacion} from './campanas-modelo';
 export type OperacionMedicion='asesoria'|'empresa'|'manual'|'tarjeta';
 export async function hitoNegocio(tipo:HitoNegocio|HitoNavegacion,operacion:string,idioma:'es'|'en',contexto:ContextoPublicidad|null,excluir=false){
@@ -15,6 +16,7 @@ export async function registrarOperacion(tipo:OperacionMedicion,operacion:string
   const contexto=excluir?null:await contextoActual();
   const r=await db.from('medicion_operaciones').upsert({clave:idMedicion(`${tipo}:${operacion}`),tipo,operacion,excluir,contexto,idioma},{onConflict:'tipo,operacion',ignoreDuplicates:true});if(r.error)throw new Error('almacenamiento');
   const {data:m,error:lectura}=await db.from('medicion_operaciones').select('excluir,contexto,idioma,conversion_registrada').eq('tipo',tipo).eq('operacion',operacion).single();if(lectura||!m)throw new Error('lectura');
+  if(!m.excluir&&!excluir&&(tipo==='manual'||tipo==='tarjeta'))await registrarPedidoActividad(tipo,operacion,idioma);
   const solicitud=tipo==='asesoria'||tipo==='empresa',original=m.contexto as ContextoPublicidad|null;
   await hitoNegocio(solicitud?'solicitud_recibida':'pedido_creado',`${tipo}:${operacion}`,m.idioma,original,m.excluir);
   if(solicitud&&!m.conversion_registrada){

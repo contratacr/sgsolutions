@@ -20,12 +20,15 @@ for(const idioma of ['es','en'] as const)test(`sin elección no mide; Continuar 
  await expect.poll(()=>eventos.filter(e=>e.tipo==='pagina').length).toBeGreaterThan(0);await expect.poll(()=>publicidadPermitida).toBeGreaterThan(0);
  for(const e of eventos){expect(Object.keys(e).sort()).toEqual(['detalle','dispositivo','idioma','ruta','tipo']);expect(JSON.stringify(e)).not.toContain('persona-identificable');}
  expect((await context.cookies()).some(c=>c.name==='sg-analitica')).toBe(false);
- expect(await page.evaluate(()=>[localStorage.getItem('sg-medicion-visitante'),sessionStorage.getItem('sg-medicion-sesion'),sessionStorage.getItem('sg-medicion-actividad')])).toEqual([null,null,null]);
+ // Con estadísticas permitidas existe un identificador anónimo (visitante + sesión) para el recorrido; nunca se guarda sin permiso.
+ await expect.poll(()=>page.evaluate(()=>[localStorage.getItem('sg-medicion-visitante'),sessionStorage.getItem('sg-medicion-sesion')].every(v=>/^[0-9a-f-]{36}$/.test(v??'')))).toBe(true);expect(await page.evaluate(()=>sessionStorage.getItem('sg-medicion-actividad'))).toBeNull();
  const antes=eventos.length;await page.goto('/admin');await expect(page.locator('h1')).toBeVisible();expect(eventos.length).toBe(antes);
  const paginas=eventos.filter(e=>e.tipo==='pagina').length;await page.goto('/nosotros');await expect.poll(()=>eventos.filter(e=>e.tipo==='pagina').length).toBe(paginas+1);
  // Withdrawing both optional categories stops new counts.
  await page.locator('footer .pie-preferencias').click();await aviso.getByRole('checkbox',{name:new RegExp(t.analitica)}).uncheck();await aviso.getByRole('checkbox',{name:new RegExp(t.publicidad)}).uncheck();await aviso.getByRole('button',{name:t.guardar,exact:true}).click();
  await page.reload();await expect(aviso).toHaveCount(0);const guardados=eventos.filter(e=>e.tipo==='pagina').length;await page.goto('/privacidad');await page.waitForLoadState('networkidle');expect(eventos.filter(e=>e.tipo==='pagina').length).toBe(guardados);
+ // Al retirar las estadísticas se borran el identificador anónimo y su cookie propia.
+ expect(await page.evaluate(()=>[localStorage.getItem('sg-medicion-visitante'),sessionStorage.getItem('sg-medicion-sesion')])).toEqual([null,null]);expect((await context.cookies()).some(c=>c.name==='sg-visitante')).toBe(false);
 });
 for(const idioma of ['es','en'] as const)test(`la elección de privacidad se sincroniza entre pestañas ${idioma}`,async({page,context})=>{
  const t=(idioma==='es'?es:en).Analitica;

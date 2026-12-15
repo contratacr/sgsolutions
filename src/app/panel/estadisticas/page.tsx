@@ -11,12 +11,14 @@ import {traducir} from '@/lib/catalogo-modelo';
 import {getLocale,getTranslations} from 'next-intl/server';
 import {sesionLocal} from '@/lib/admin-local';
 import {crearClienteServidor} from '@/lib/supabase/servidor';
+import {ActividadVisitantes} from '@/components/actividad-visitantes';
+import {filtrosDesdeParametros} from '@/lib/actividad-servidor';
 import {resumenAnalitica,fechasAnalitica,popularidadProductos} from '@/lib/analitica-servidor';
 export async function generateMetadata(){const t=await getTranslations('Analitica');return {title:t('tituloPanel'),robots:{index:false,follow:false}};}
-export default async function Estadisticas({searchParams}:{searchParams:Promise<{dias?:string}>}){
+export default async function Estadisticas({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
  await exigirAdminMfa();
  const local=await sesionLocal();if(!local){const db=await crearClienteServidor();if(!db)redirect('/admin');const {data:{user}}=await db.auth.getUser();if(!user)redirect('/admin');const {data}=await db.from('perfiles').select('rol,activo').eq('id',user.id).maybeSingle();if(!data?.activo||data.rol!=='administrador')redirect('/panel');}
- const periodo=(await searchParams).dias;
+ const parametros=await searchParams,periodo=parametros.dias;
  const dias=periodo==='todo'?0:periodo==='7'?7:30;
  const t=await getTranslations('Analitica'),panel=await getTranslations('Panel'),idioma=await getLocale(),formato=idioma==='en'?'en-US':'es-CR';
  const [resumen,catalogo,planes,popularidad]=await Promise.all([resumenAnalitica(dias),leerCatalogoPublico(),getTranslations('Inicio'),popularidadProductos(dias)]);
@@ -51,7 +53,7 @@ export default async function Estadisticas({searchParams}:{searchParams:Promise<
  const fechas=dias===0?diario.map(d=>d.fecha).sort():fechasAnalitica(dias);
  return <main id="contenido" className="contenedor seccion estadisticas-panel">
   <EncabezadoPanel seccion={panel('resultados')} titulo={t('tituloPanel')} acciones={<nav className="estadisticas-periodos" aria-label={t('periodoFiltro')}>{([7,30,0] as const).map(n=><Link key={n} href={`/panel/estadisticas?dias=${n===0?'todo':n}`} aria-current={n===dias?'page':undefined}>{t(n===0?'periodoTodo':n===7?'periodo7':'periodo30')}</Link>)}</nav>}/>
-  <nav className="estadisticas-indice" aria-label={t('indiceSecciones')}><ul>{([['trafico',t('trafico')],['clientes',t('clientes')],['compras',t('compras')],['listas',t('listas')],['campanas',t('indiceCampanas')],['contactos-comerciales',t('indiceContactos')]] as const).map(([id,texto])=><li key={id}><a href={`#${id}`}>{texto}</a></li>)}</ul></nav>
+  <nav className="estadisticas-indice" aria-label={t('indiceSecciones')}><ul>{([['trafico',t('trafico')],['clientes',t('clientes')],['compras',t('compras')],['listas',t('listas')],['actividad',t('indiceActividad')],['campanas',t('indiceCampanas')],['contactos-comerciales',t('indiceContactos')]] as const).map(([id,texto])=><li key={id}><a href={`#${id}`}>{texto}</a></li>)}</ul></nav>
   {dias===0&&<p className="estadisticas-nota">{t('historialNota')}</p>}
   {!resumen&&<p role="alert" className="panel-aviso">{t('noDisponible')} <a href={`/panel/estadisticas?dias=${dias===0?'todo':dias}`}>{t('reintentar')}</a></p>}
   <section id="trafico" className="estadisticas-seccion" aria-labelledby="trafico-titulo"><h2 id="trafico-titulo" className="estadisticas-grupo">{t('trafico')}</h2><p className="estadisticas-nota estadisticas-permiso">{t('conPermiso')}</p><div className="estadisticas-tarjetas">
@@ -66,6 +68,6 @@ export default async function Estadisticas({searchParams}:{searchParams:Promise<
   </div>{resumen?.compras&&<p className="estadisticas-pendientes"><Link href="/panel/pedidos">{t('pendientesPago',{total:numero(resumen.compras.pendientes)})}</Link></p>}</section>
   <p className="estadisticas-nota">{t('exclusionAdministrativa')} {t('alcanceConteos')}</p>
   <section id="listas" className="estadisticas-seccion" aria-labelledby="listas-titulo"><h2 id="listas-titulo" className="estadisticas-grupo">{t('listas')}</h2>{!resumen?<p className="estadisticas-nota">{t('noDisponible')}</p>:<div className="estadisticas-detalles">{categorias()}{categorias(true)}{popularidad?<>{ranking('vistas')}{ranking('compras')}</>:lista('producto')}{['pagina','carrito','busqueda_producto','plan','busqueda','busqueda_vacia','filtro','formulario_inicio','formulario_error','formulario_abandono'].filter(tipo=>(total(tipo)??0)>0).map(lista)}{Boolean(clics)&&<section className="estadisticas-lista"><h3>{t('contactos')}</h3><ol>{contactos.map(tipo=><li key={tipo}><span>{t(tipo)}</span><strong>{numero(total(tipo))}</strong></li>)}</ol></section>}{(['dispositivos','idiomas'] as const).filter(tipo=>Boolean(resumen[tipo]?.length)).map(tipo=><section className="estadisticas-lista" key={tipo}><h3>{t(tipo)}</h3>{resumen[tipo]?.length?<ol>{resumen[tipo]!.map(f=><li key={f.detalle}><span>{t(f.detalle==='es'?'espanol':f.detalle==='en'?'ingles':f.detalle==='movil'?'movil':'escritorio')}</span><strong>{numero(f.cantidad)}</strong></li>)}</ol>:<p>{t('sinDatos')}</p>}</section>)}</div>}</section>
-  <EstadisticasCampanas dias={dias}/><ContactosComerciales dias={dias}/>
+  <ActividadVisitantes filtros={filtrosDesdeParametros(parametros)} dias={periodo}/><EstadisticasCampanas dias={dias}/><ContactosComerciales dias={dias}/>
  </main>;
 }
