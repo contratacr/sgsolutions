@@ -4,32 +4,29 @@ const DURACION_MS=12000,ESPERA_FINAL_MS=8000,DESVANECER_MS=1500;
 type Capa={n:number;nm:number;r:[number,number];v:[number,number];a:[number,number];desenfoque:number;giro:number;deriva:number};
 // Lejanos: pequeños, tenues y lentos. Cercanos: pocos, algo mayores y con ligero desenfoque.
 const CAPAS:Capa[]=[
- {n:14,nm:8,r:[6,9],v:[42,60],a:[.6,.72],desenfoque:1,giro:.25,deriva:10},
- {n:11,nm:7,r:[11,15],v:[75,105],a:[.75,.88],desenfoque:0,giro:.4,deriva:16},
- {n:3,nm:1,r:[15,20],v:[130,165],a:[.85,.95],desenfoque:.9,giro:.6,deriva:24},
+ {n:24,nm:12,r:[3.5,5],v:[45,65],a:[.6,.75],desenfoque:.6,giro:.25,deriva:10},
+ {n:20,nm:10,r:[6,8.5],v:[80,110],a:[.75,.88],desenfoque:0,giro:.4,deriva:16},
+ {n:6,nm:4,r:[9.5,12],v:[130,165],a:[.85,.95],desenfoque:.6,giro:.5,deriva:22},
 ];
 type Copo={x:number;y:number;r:number;v:number;a:number;rot:number;giro:number;f:number;w:number;deriva:number;espera:number;sprite:HTMLCanvasElement;activo:boolean};
 const rnd=(a:number,b:number)=>a+Math.random()*(b-a);
-/** Cristal de 6 brazos; 0 estrella con ramitas, 1 hexágono fino, 2 copo simple. Trazo azulado ancho debajo y blanco encima. */
+/** Cristal de 6 brazos; 0 con ramitas en V, 1 copo simple de brazos limpios. Trazo azulado ancho debajo y blanco encima. */
 function dibujarCopo(c:CanvasRenderingContext2D,R:number,forma:number,color:string,ancho:number){
  c.strokeStyle=color;c.lineCap='round';c.lineJoin='round';c.lineWidth=ancho;
  c.beginPath();
  for(let i=0;i<6;i++){
   c.save();c.rotate(i*Math.PI/3);
-  if(forma===1){c.moveTo(0,0);c.lineTo(R*.55,0);c.moveTo(R*.55,0);c.lineTo(R*.9,0);}
-  else{c.moveTo(0,0);c.lineTo(R,0);}
+  c.moveTo(0,0);c.lineTo(R,0);
   if(forma===0){for(const k of [.4,.68]){c.moveTo(R*k,0);c.lineTo(R*(k+.2),R*.2);c.moveTo(R*k,0);c.lineTo(R*(k+.2),-R*.2);}}
-  if(forma===2){c.moveTo(R*.62,0);c.lineTo(R*.84,R*.17);c.moveTo(R*.62,0);c.lineTo(R*.84,-R*.17);}
   c.restore();
  }
- if(forma===1){for(const k of [.55,.8]){for(let i=0;i<6;i++){const g=i*Math.PI/3;c[i?'lineTo':'moveTo'](Math.cos(g)*R*k,Math.sin(g)*R*k);}c.closePath();}}
  c.stroke();
 }
 function crearSprite(R:number,forma:number,desenfoque:number,dpr:number){
  const lado=Math.ceil((R*2+10)*dpr),s=document.createElement('canvas');s.width=s.height=lado;
  const c=s.getContext('2d')!;c.scale(dpr,dpr);c.translate(lado/dpr/2,lado/dpr/2);
  if(desenfoque&&'filter' in c)c.filter=`blur(${desenfoque}px)`;
- const grosor=Math.max(1.3,R*.17);
+ const grosor=Math.max(1.1,R*.16);
  c.shadowColor='rgba(40,80,130,.35)';c.shadowBlur=R*.3;c.shadowOffsetY=R*.1;
  dibujarCopo(c,R,forma,'rgba(70,115,165,.9)',grosor+2);
  c.shadowColor='transparent';c.shadowBlur=0;c.shadowOffsetY=0;
@@ -47,7 +44,7 @@ export function NieveLienzo(){
   medir();
   for(const capa of CAPAS)for(let i=0;i<(movil?capa.nm:capa.n);i++){
    const r=rnd(...capa.r);
-   copos.push({x:rnd(0,ancho),y:-r*2.5,r,v:rnd(...capa.v),a:rnd(...capa.a),rot:rnd(0,6.28),giro:rnd(-capa.giro,capa.giro),f:rnd(0,6.28),w:rnd(.35,.8),deriva:capa.deriva,espera:rnd(0,DURACION_MS*.55)/1000,sprite:crearSprite(r,i%3,capa.desenfoque,dpr),activo:false});
+   copos.push({x:rnd(0,ancho),y:-r*2.5,r,v:rnd(...capa.v),a:rnd(...capa.a),rot:rnd(0,6.28),giro:rnd(-capa.giro,capa.giro),f:rnd(0,6.28),w:rnd(.35,.8),deriva:capa.deriva,espera:rnd(0,DURACION_MS*.55)/1000,sprite:crearSprite(r,i%2,capa.desenfoque,dpr),activo:false});
   }
   let t0=0;
   const pintar=(t:number)=>{

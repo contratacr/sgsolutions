@@ -1,6 +1,6 @@
 .logo-navideno{position:relative;display:inline-block;line-height:0;vertical-align:top}
 /* Posición en % del logo: sobre la G (52 %–100 % del ancho), con el borde de piel sobre su tapa roja y la bolita colgando a la derecha. */
-.gorro-navideno{position:absolute;left:60%;top:-26%;width:34%;height:auto;overflow:visible;pointer-events:none;visibility:hidden;rotate:15deg;transform-origin:40% 90%;filter:drop-shadow(0 1.5px 1.5px #0005)}
+.gorro-navideno{position:absolute;left:84%;top:-27%;width:21%;height:auto;overflow:visible;pointer-events:none;visibility:hidden;rotate:22deg;transform-origin:30% 95%;filter:drop-shadow(0 1px 1px #0005)}
 .gorro-navideno[data-listo]{visibility:visible;animation:gorro-asiento 5s ease-in-out infinite alternate}
 .gorro-navideno[data-cae]{animation:gorro-cae .7s cubic-bezier(.34,1.56,.64,1) both,gorro-asiento 5s ease-in-out .7s infinite alternate}
 .gorro-bola{transform-box:fill-box;transform-origin:50% 0;animation:gorro-bola 3.5s ease-in-out infinite alternate}
