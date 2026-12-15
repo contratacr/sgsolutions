@@ -545,3 +545,5 @@ svg { flex-shrink: 0; }
  body{padding-bottom:var(--medicion-alto,0px)}
  .whatsapp-flotante{bottom:calc(var(--medicion-alto,0px) + 16px)}
 }
+/* App en la pantalla de inicio: lo que queda bajo la barra de estado toma el color oscuro de la cabecera, sin franja clara. */
+@media (display-mode: standalone){html{background:#091725}}

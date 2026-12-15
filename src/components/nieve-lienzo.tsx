@@ -1,14 +1,14 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
-const DURACION_MS=12000,ESPERA_FINAL_MS=8000,DESVANECER_MS=1500;
-type Capa={n:number;nm:number;r:[number,number];v:[number,number];a:[number,number];desenfoque:number;giro:number;deriva:number};
-// Lejanos: pequeños, tenues y lentos. Cercanos: pocos, algo mayores y con ligero desenfoque.
+import {useEffect,useState,type CSSProperties} from 'react';
+const DURACION_S=12,ESPERA_FINAL_MS=8000,DESVANECER_MS=1500;
+type Capa={n:number;nm:number;r:[number,number];caida:[number,number];a:[number,number];desenfoque:number;giro:number;deriva:number};
+// Lejanos: pequeños, tenues y lentos. Cercanos: pocos, algo mayores y con ligero desenfoque. caida = segundos para cruzar la pantalla.
 const CAPAS:Capa[]=[
- {n:24,nm:12,r:[3.5,5],v:[45,65],a:[.6,.75],desenfoque:.6,giro:.25,deriva:10},
- {n:20,nm:10,r:[6,8.5],v:[80,110],a:[.75,.88],desenfoque:0,giro:.4,deriva:16},
- {n:6,nm:4,r:[9.5,12],v:[130,165],a:[.85,.95],desenfoque:.6,giro:.5,deriva:22},
+ {n:24,nm:12,r:[3.5,5],caida:[16,20],a:[.6,.75],desenfoque:.6,giro:90,deriva:10},
+ {n:20,nm:10,r:[6,8.5],caida:[8,11],a:[.75,.88],desenfoque:0,giro:140,deriva:16},
+ {n:6,nm:4,r:[9.5,12],caida:[5,7],a:[.85,.95],desenfoque:.6,giro:180,deriva:22},
 ];
-type Copo={x:number;y:number;r:number;v:number;a:number;rot:number;giro:number;f:number;w:number;deriva:number;espera:number;sprite:HTMLCanvasElement;activo:boolean};
+type Copo={id:number;sprite:string;tam:number;x:number;a:number;dur:number;retraso:number;vueltas:number;deriva:number;dd:number;r0:number;r1:number;escala:number};
 const rnd=(a:number,b:number)=>a+Math.random()*(b-a);
 /** Un único modelo de copo: cristal de 6 brazos con dos ramitas en V por brazo. Trazo azulado ancho debajo y blanco encima. */
 function dibujarCopo(c:CanvasRenderingContext2D,R:number,color:string,ancho:number){
@@ -22,6 +22,7 @@ function dibujarCopo(c:CanvasRenderingContext2D,R:number,color:string,ancho:numb
  }
  c.stroke();
 }
+/** Se dibuja una sola vez; el borde y la sombra quedan horneados en la imagen. */
 function crearSprite(R:number,desenfoque:number,dpr:number){
  const lado=Math.ceil((R*2+10)*dpr),s=document.createElement('canvas');s.width=s.height=lado;
  const c=s.getContext('2d')!;c.scale(dpr,dpr);c.translate(lado/dpr/2,lado/dpr/2);
@@ -31,49 +32,35 @@ function crearSprite(R:number,desenfoque:number,dpr:number){
  dibujarCopo(c,R,'rgba(70,115,165,.9)',grosor+2);
  c.shadowColor='transparent';c.shadowBlur=0;c.shadowOffsetY=0;
  dibujarCopo(c,R,'#fff',grosor);
- return s;
+ return {url:s.toDataURL(),tam:lado/dpr};
 }
-/** Nieve ligera en un lienzo: copos de cristal en 3 capas, ~12 s por sesión; los que ya caen terminan de bajar y se apaga todo. */
-export function NieveLienzo(){
- const lienzo=useRef<HTMLCanvasElement>(null),[fin,setFin]=useState(false),[saliendo,setSaliendo]=useState(false);
- useEffect(()=>{
-  const el=lienzo.current,c=el?.getContext('2d');if(!el||!c)return;
-  const movil=innerWidth<700,dpr=Math.min(devicePixelRatio||1,1.5);let ancho=0,alto=0,cuadro=0,antes=0,reloj=0,generando=true;
-  const copos:Copo[]=[];
-  const medir=()=>{ancho=innerWidth;alto=innerHeight;el.width=ancho*dpr;el.height=alto*dpr;};
-  medir();
-  for(const capa of CAPAS)for(let i=0;i<(movil?capa.nm:capa.n);i++){
-   const r=rnd(...capa.r);
-   copos.push({x:rnd(0,ancho),y:-r*2.5,r,v:rnd(...capa.v),a:rnd(...capa.a),rot:rnd(0,6.28),giro:rnd(-capa.giro,capa.giro),f:rnd(0,6.28),w:rnd(.35,.8),deriva:capa.deriva,espera:rnd(0,DURACION_MS*.55)/1000,sprite:crearSprite(r,capa.desenfoque,dpr),activo:false});
+function generar():Copo[]{
+ const movil=innerWidth<700,dpr=Math.min(devicePixelRatio||1,2),lista:Copo[]=[];let id=0;
+ for(const capa of CAPAS){
+  // Tres tamaños por capa: el copo es el mismo dibujo y la imagen se reutiliza.
+  const sprites=[0,1,2].map(i=>crearSprite(capa.r[0]+(capa.r[1]-capa.r[0])*(i/2),capa.desenfoque,dpr));
+  for(let i=0;i<(movil?capa.nm:capa.n);i++){
+   const sp=sprites[Math.floor(Math.random()*3)],dur=rnd(...capa.caida),retraso=rnd(0,DURACION_S*.55);
+   const giro=rnd(-capa.giro,capa.giro),r0=rnd(0,360);
+   lista.push({id:id++,sprite:sp.url,tam:sp.tam,x:rnd(0,innerWidth),a:rnd(...capa.a),dur,retraso,vueltas:Math.max(1,Math.ceil((DURACION_S-retraso)/dur)),deriva:rnd(3,6),dd:rnd(.6,1)*capa.deriva*(Math.random()<.5?-1:1),r0,r1:r0+giro,escala:rnd(.9,1.1)});
   }
-  let t0=0;
-  const pintar=(t:number)=>{
-   const dt=Math.min((t-(antes||t))/1000,.05);antes=t;reloj+=dt;t0=t0||t;
-   c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,ancho,alto);
-   let vivos=0;
-   const viento=Math.sin(reloj*.35)*9;
-   for(const p of copos){
-    if(!p.activo){if(!generando||reloj<p.espera)continue;p.activo=true;p.x=rnd(0,ancho);p.y=-p.r*2.5;}
-    p.y+=p.v*dt;p.f+=p.w*dt;p.x+=(Math.sin(p.f)*p.deriva+viento*(p.r/12))*dt;p.rot+=p.giro*dt;
-    if(p.y>alto+p.r*2){if(generando){p.y=-p.r*2.5;p.x=rnd(0,ancho);}else{p.activo=false;p.espera=Infinity;continue;}}
-    vivos++;
-    const resto=Math.min(1,(alto-p.y)/(alto*.2));if(resto<=0)continue;
-    c.globalAlpha=p.a*resto;c.setTransform(dpr,0,0,dpr,0,0);c.translate(p.x,p.y);c.rotate(p.rot);
-    const l=p.sprite.width/dpr;c.drawImage(p.sprite,-l/2,-l/2,l,l);c.setTransform(dpr,0,0,dpr,0,0);
-   }
-   c.globalAlpha=1;
-   if(!generando&&!vivos){cancelAnimationFrame(cuadro);setFin(true);return;}
-   cuadro=requestAnimationFrame(pintar);
-  };
-  const t1=window.setTimeout(()=>{generando=false;},DURACION_MS);
-  const t2=window.setTimeout(()=>setSaliendo(true),DURACION_MS+ESPERA_FINAL_MS);
-  const t3=window.setTimeout(()=>{cancelAnimationFrame(cuadro);setFin(true);},DURACION_MS+ESPERA_FINAL_MS+DESVANECER_MS);
-  const detener=()=>{cancelAnimationFrame(cuadro);clearTimeout(t1);clearTimeout(t2);clearTimeout(t3);};
-  const oculta=()=>{if(document.hidden){detener();setFin(true);}};
-  document.addEventListener('visibilitychange',oculta);addEventListener('resize',medir);
-  cuadro=requestAnimationFrame(pintar);
-  return()=>{detener();document.removeEventListener('visibilitychange',oculta);removeEventListener('resize',medir);};
+ }
+ return lista;
+}
+/**
+ * Nieve ligera hecha con elementos compuestos en la GPU (translate3d y keyframes), sin trabajo por fotograma en JavaScript.
+ * ~12 s por sesión: cada copo repite su caída hasta ese tiempo y después termina de bajar; al acabar todos se retira todo.
+ */
+export function NieveLienzo(){
+ // Este componente solo se monta en el navegador, después de la carga diferida, por eso puede leer la ventana al iniciar.
+ const [copos]=useState<Copo[]>(generar),[fin,setFin]=useState(false),[saliendo,setSaliendo]=useState(false),[terminados,setTerminados]=useState(0);
+ useEffect(()=>{
+  const t2=window.setTimeout(()=>setSaliendo(true),(DURACION_S*1000)+ESPERA_FINAL_MS);
+  const t3=window.setTimeout(()=>setFin(true),(DURACION_S*1000)+ESPERA_FINAL_MS+DESVANECER_MS);
+  const oculta=()=>{if(document.hidden)setFin(true);};
+  document.addEventListener('visibilitychange',oculta);
+  return()=>{clearTimeout(t2);clearTimeout(t3);document.removeEventListener('visibilitychange',oculta);};
  },[]);
- if(fin)return null;
- return <canvas ref={lienzo} className="nieve-navidena" data-saliendo={saliendo?'1':undefined} aria-hidden="true"/>;
+ if(fin||terminados>=copos.length)return null;
+ return <div className="nieve-navidena" data-saliendo={saliendo?'1':undefined} aria-hidden="true">{copos.map(p=><span key={p.id} className="nieve-copo" onAnimationEnd={e=>{if(e.target===e.currentTarget)setTerminados(n=>n+1);}} style={{'--x':`${p.x}px`,'--a':p.a,'--t':`${p.tam}px`,animationDuration:`${p.dur}s`,animationDelay:`${p.retraso}s`,animationIterationCount:p.vueltas} as CSSProperties}><i style={{backgroundImage:`url(${p.sprite})`,'--dd':`${p.dd}px`,'--r0':`${p.r0}deg`,'--r1':`${p.r1}deg`,'--s':p.escala,animationDuration:`${p.deriva}s`} as CSSProperties}/></span>)}</div>;
 }

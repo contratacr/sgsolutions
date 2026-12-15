@@ -43,7 +43,7 @@ test('con movimiento reducido el gorro no se mueve y no hay nieve',async({browse
  await page.goto('/');await expect(page.locator('[data-gorro-navideno]').first()).toBeVisible();
  expect(await page.locator('[data-gorro-navideno]').first().evaluate(e=>getComputedStyle(e).animationName)).toBe('none');
  expect(await page.locator('.gorro-bola').first().evaluate(e=>getComputedStyle(e).animationName)).toBe('none');
- await page.waitForTimeout(3500);await expect(page.locator('canvas.nieve-navidena')).toHaveCount(0);
+ await page.waitForTimeout(3500);await expect(page.locator('div.nieve-navidena')).toHaveCount(0);
  await ctx.close();
 });
 test('la nieve cae sobre la portada, no intercepta clics, no mide y desaparece tras los 12 s',async({page})=>{
@@ -51,7 +51,7 @@ test('la nieve cae sobre la portada, no intercepta clics, no mide y desaparece t
  await page.route('**/api/estadisticas',async r=>{medidas.push(r.request().postData()??'');await r.fulfill({status:204});});
  await page.clock.install();
  await page.goto('/');
- const nieve=page.locator('canvas.nieve-navidena');
+ const nieve=page.locator('div.nieve-navidena');
  await page.clock.runFor(4000);await expect(nieve).toHaveCount(1);
  await expect(nieve).toHaveAttribute('aria-hidden','true');
  const estilo=await nieve.evaluate(e=>{const s=getComputedStyle(e);return {pe:s.pointerEvents,pos:s.position,z:Number(s.zIndex)};});
@@ -66,6 +66,6 @@ for(const ruta of ['/finalizar-compra','/panel'])test(`no hay nieve en ${ruta}`,
  await page.clock.install();
  await page.goto(ruta,{waitUntil:'domcontentloaded'}).catch(()=>{});
  await page.clock.runFor(5000);
- await expect(page.locator('canvas.nieve-navidena')).toHaveCount(0);
+ await expect(page.locator('div.nieve-navidena')).toHaveCount(0);
  expect(await page.evaluate(()=>sessionStorage.getItem('sg-nieve-vista'))).toBeNull();
 });

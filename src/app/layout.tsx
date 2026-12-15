@@ -9,7 +9,7 @@ import {leerContenido} from '@/lib/contenido-servidor';
 import {cookies} from 'next/headers';
 import {crearClienteCuenta} from '@/lib/supabase/cuenta';
 import {Medicion} from '@/components/medicion';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Cabecera } from '@/components/cabecera';
@@ -40,12 +40,15 @@ import './panel/estadisticas/estadisticas.css';
 import './campos-moviles.css';
 import './panel-diseno.css';
 import {RevelarScroll} from '@/components/revelar-scroll';
+import {COLOR_CABECERA} from '@/lib/tema';
 import {NieveNavidena} from '@/components/nieve-navidena';
 import {ValidacionNativa} from '@/components/validacion-nativa';
 
+/** Color de la cabecera: la barra de estado del teléfono (Android, y iPhone con la app en la pantalla de inicio) lo toma para no mostrar una franja clara. */
+export const viewport: Viewport = {themeColor: COLOR_CABECERA};
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('Marca');
-  return { title: {default: t('nombre'), template: `%s | ${t('nombre')}`}, description: t('descripcion') };
+  return { title: {default: t('nombre'), template: `%s | ${t('nombre')}`}, description: t('descripcion'), appleWebApp: {capable: true, title: t('nombre'), statusBarStyle: 'black'} };
 }
 export default async function DisenoRaiz({children}: {children: React.ReactNode}) {
   const t = await getTranslations('Navegacion');
