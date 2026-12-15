@@ -16,7 +16,8 @@ export async function proxy(solicitud: NextRequest) {
       nuevas.forEach(({name, value, options}) => respuesta.cookies.set(name, value, options));
     }
   }});
-  await cliente.auth.getUser();
+  // Solo refresca cookies: getSession renueva sin red si el token sigue vigente, así la respuesta (y el esqueleto) no espera a Auth. La autorización real la hace cada página con getUser.
+  await cliente.auth.getSession();
   respuesta.headers.set('Cache-Control', 'private, no-store');
   return respuesta;
 }
