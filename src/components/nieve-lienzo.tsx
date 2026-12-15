@@ -42,7 +42,7 @@ function generar(calma:boolean):Copo[]{
   // Tres tamaños por capa: el copo es el mismo dibujo y la imagen se reutiliza.
   const sprites=[0,1,2].map(i=>crearSprite(capa.r[0]+(capa.r[1]-capa.r[0])*(i/2),capa.desenfoque,dpr));
   for(let i=0;i<Math.ceil((movil?capa.nm:capa.n)/(calma?2:1));i++){
-   const sp=sprites[Math.floor(Math.random()*3)],dur=rnd(...capa.caida)*(calma?1.4:1),retraso=calma?-rnd(0,dur*.55):rnd(0,DURACION_S*.55);
+   const sp=sprites[Math.floor(Math.random()*3)],dur=rnd(...capa.caida)*(calma?1.4:1),retraso=calma||Math.random()<.6?-rnd(0,dur*.75):rnd(0,DURACION_S*.55);
    const giro=calma?0:rnd(-capa.giro,capa.giro),r0=rnd(0,360);
    lista.push({id:id++,sprite:sp.url,tam:sp.tam,x:rnd(0,innerWidth),a:rnd(...capa.a),dur,retraso,vueltas:calma?1:Math.max(1,Math.ceil((DURACION_S-retraso)/dur)),deriva:rnd(3,6),dd:calma?0:rnd(.6,1)*capa.deriva*(Math.random()<.5?-1:1),r0,r1:r0+giro,escala:rnd(.9,1.1)});
   }

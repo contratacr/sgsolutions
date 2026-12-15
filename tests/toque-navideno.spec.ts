@@ -8,9 +8,19 @@ test('la temporada va del 1 de diciembre al 6 de enero, hora de Costa Rica',()=>
  expect(navidadActiva(CR('2027-01-06T23:59:59'))).toBe(true);
  expect(navidadActiva(CR('2027-01-07T00:00:00'))).toBe(false);
 });
-test('la nieve se excluye de compra, pago, pedidos, cuenta y panel',()=>{
- for(const r of ['/finalizar-compra','/finalizar-compra/pedido','/pagar','/pagar/x','/pago','/pedido/abc','/cuenta','/panel','/panel/pedidos','/admin','/acceso'])expect(rutaConNieve(r),r).toBe(false);
- for(const r of ['/','/tienda','/tienda/abc','/soporte','/empresas','/nosotros','/contacto','/casos-de-exito','/terminos'])expect(rutaConNieve(r),r).toBe(true);
+test('la nieve cae solo en la página principal',()=>{
+ expect(rutaConNieve('/')).toBe(true);
+ for(const r of ['/tienda','/tienda/abc','/soporte','/empresas','/nosotros','/contacto','/casos-de-exito','/terminos','/finalizar-compra','/pagar','/pago','/pedido/abc','/cuenta','/panel','/panel/pedidos','/admin','/acceso'])expect(rutaConNieve(r),r).toBe(false);
+});
+test('al abrir la portada ya hay copos repartidos a distintas alturas en el primer cuadro',async({page})=>{
+ await page.goto('/');
+ await page.waitForSelector('div.nieve-navidena .nieve-copo',{state:'attached'});
+ const alturas=await page.evaluate(()=>[...document.querySelectorAll('.nieve-copo')].map(e=>e.getBoundingClientRect()).filter(b=>b.bottom>0&&b.top<innerHeight).map(b=>Math.round(b.top/100)));
+ expect(alturas.length).toBeGreaterThanOrEqual(5);expect(new Set(alturas).size).toBeGreaterThanOrEqual(3);
+});
+for(const ruta of ['/tienda','/soporte','/empresas','/nosotros','/contacto'])test(`no hay nieve en ${ruta}`,async({page})=>{
+ await page.clock.install();await page.goto(ruta,{waitUntil:'domcontentloaded'});await page.clock.runFor(4000);
+ await expect(page.locator('div.nieve-navidena')).toHaveCount(0);
 });
 test('el gorro aparece en el logo de la cabecera y del pie (no en el menú móvil), sin interceptar clics',async({page})=>{
  await page.goto('/');

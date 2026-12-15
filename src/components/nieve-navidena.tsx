@@ -7,9 +7,11 @@ const CLAVE='sg-nieve-vista';
 let vistaEnMemoria=false;
 const yaVista=()=>{if(vistaEnMemoria)return true;try{return Boolean(sessionStorage.getItem(CLAVE));}catch{return false;}};
 const marcarVista=()=>{vistaEnMemoria=true;try{sessionStorage.setItem(CLAVE,'1');}catch{/* queda la marca en memoria */}};
+/** En la portada el chunk del lienzo se pide en cuanto se ejecuta este módulo, en paralelo a la hidratación y sin bloquear el primer pintado. */
+const precarga=typeof window!=='undefined'&&location.pathname==='/'&&navidadActiva()?import('./nieve-lienzo'):null;
 /**
- * Puerta de la nieve: decide sin pintar nada y solo después de que el navegador queda libre carga el lienzo.
- * No emite eventos de medición. Una vez por sesión y nunca en compra, pago o cuenta. Con movimiento reducido sale una versión calma de 5 s.
+ * Puerta de la nieve: decide sin pintar nada y arranca de inmediato al montar en la página principal.
+ * No emite eventos de medición. Solo en la página principal y una vez por sesión. Con movimiento reducido sale una versión calma de 5 s.
  */
 export function NieveNavidena(){
  const ruta=usePathname(),[Lienzo,setLienzo]=useState<null|typeof import('./nieve-lienzo').NieveLienzo>(null),[calma,setCalma]=useState(false);
@@ -17,10 +19,9 @@ export function NieveNavidena(){
  useEffect(()=>{
   if(Lienzo||!permitida||!navidadActiva()||yaVista())return;
   let vivo=true;
-  const cargar=()=>{import('./nieve-lienzo').then(m=>{if(!vivo||yaVista())return;marcarVista();setCalma(matchMedia('(prefers-reduced-motion: reduce)').matches);setLienzo(()=>m.NieveLienzo);});};
-  const ric=(window as unknown as {requestIdleCallback?:(f:()=>void,o?:{timeout:number})=>number}).requestIdleCallback;
-  const id=ric?ric(cargar,{timeout:3000}):window.setTimeout(cargar,1500);
-  return()=>{vivo=false;if(ric)(window as unknown as {cancelIdleCallback:(i:number)=>void}).cancelIdleCallback(id);else clearTimeout(id);};
+  const cargar=()=>{(precarga??import('./nieve-lienzo')).then(m=>{if(!vivo||yaVista())return;marcarVista();setCalma(matchMedia('(prefers-reduced-motion: reduce)').matches);setLienzo(()=>m.NieveLienzo);});};
+  cargar();
+  return()=>{vivo=false;};
  },[Lienzo,permitida]);
  return Lienzo&&permitida?<Lienzo calma={calma}/>:null;
 }

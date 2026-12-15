@@ -6,6 +6,5 @@
 export const NAVIDAD_DESDE=Date.parse('2026-12-01T00:00:00-06:00');
 export const NAVIDAD_HASTA=Date.parse('2027-01-07T00:00:00-06:00');
 export const navidadActiva=(ahora:number=Date.now())=>ahora>=NAVIDAD_DESDE&&ahora<NAVIDAD_HASTA;
-/** Rutas de compra, pago, pedidos, cuenta y administración: nunca llevan nieve. */
-const SIN_NIEVE=['/finalizar-compra','/pagar','/pago','/compra','/pedido','/pedidos','/cuenta','/panel','/admin','/acceso','/vista-previa','/api'];
-export const rutaConNieve=(ruta:string)=>!SIN_NIEVE.some(base=>ruta===base||ruta.startsWith(`${base}/`));
+/** La nieve cae solo en la página principal (en español e inglés, que comparten ruta); ninguna otra página la lleva. */
+export const rutaConNieve=(ruta:string)=>ruta==='/';
