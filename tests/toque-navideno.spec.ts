@@ -12,12 +12,15 @@ test('la nieve se excluye de compra, pago, pedidos, cuenta y panel',()=>{
  for(const r of ['/finalizar-compra','/finalizar-compra/pedido','/pagar','/pagar/x','/pago','/pedido/abc','/cuenta','/panel','/panel/pedidos','/admin','/acceso'])expect(rutaConNieve(r),r).toBe(false);
  for(const r of ['/','/tienda','/tienda/abc','/soporte','/empresas','/nosotros','/contacto','/casos-de-exito','/terminos'])expect(rutaConNieve(r),r).toBe(true);
 });
-test('el gorro aparece solo en el logo de la cabecera (no en el pie ni en el menú), sin interceptar clics',async({page})=>{
+test('el gorro aparece en el logo de la cabecera y del pie (no en el menú móvil), sin interceptar clics',async({page})=>{
  await page.goto('/');
  const gorros=page.locator('[data-gorro-navideno]');
- await expect(gorros.first()).toBeVisible();expect(await gorros.count()).toBe(1);
+ await expect(gorros.first()).toBeVisible();expect(await gorros.count()).toBe(2);
  await expect(page.locator('header.cabecera [data-gorro-navideno]')).toHaveCount(1);
- await expect(page.locator('footer [data-gorro-navideno]')).toHaveCount(0);
+ await expect(page.locator('footer [data-gorro-navideno]')).toHaveCount(1);
+ await expect(page.locator('.menu-panel [data-gorro-navideno]')).toHaveCount(0);
+ await page.locator('footer').scrollIntoViewIfNeeded();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true); // el pie no desborda
  await expect(gorros.first()).toHaveAttribute('aria-hidden','true');
  expect(await gorros.first().evaluate(e=>getComputedStyle(e).pointerEvents)).toBe('none');
  const logo=await page.locator('header.cabecera img.logo').boundingBox(),gorro=await gorros.first().boundingBox();
@@ -88,4 +91,11 @@ test('en una sesión nueva (otra pestaña sin sessionStorage) vuelve a nevar',as
  await page.clock.install();await page.goto('/');await page.clock.runFor(4000);
  await expect(page.locator('div.nieve-navidena')).toHaveCount(1);
  await ctx.close();
+});
+
+for(const ancho of [360,393,1440])test(`el gorro del pie no desborda y el menú móvil no lleva gorro (${ancho} px)`,async({page})=>{
+ await page.setViewportSize({width:ancho,height:850});await page.goto('/');
+ await page.locator('footer').scrollIntoViewIfNeeded();await expect(page.locator('footer [data-gorro-navideno]')).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ if(ancho<900){await page.locator('header.cabecera button.menu-movil').click();await expect(page.locator('.menu-panel')).toBeVisible();await expect(page.locator('.menu-panel [data-gorro-navideno]')).toHaveCount(0);}
 });
