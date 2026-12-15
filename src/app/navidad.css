@@ -1,6 +1,12 @@
 .logo-navideno{position:relative;display:inline-block;line-height:0;vertical-align:top}
-.gorro-navideno{position:absolute;right:-5%;top:-24%;width:27%;height:auto;pointer-events:none;transform-origin:30% 95%;rotate:14deg;animation:gorro-navideno 4s ease-in-out infinite alternate;filter:drop-shadow(0 1px 1.5px #0005)}
-@keyframes gorro-navideno{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+/* Posición en % del logo: sobre la G (52 %–100 % del ancho), con el borde de piel sobre su tapa roja y la bolita colgando a la derecha. */
+.gorro-navideno{position:absolute;left:60%;top:-26%;width:34%;height:auto;overflow:visible;pointer-events:none;visibility:hidden;rotate:15deg;transform-origin:40% 90%;filter:drop-shadow(0 1.5px 1.5px #0005)}
+.gorro-navideno[data-listo]{visibility:visible;animation:gorro-asiento 5s ease-in-out infinite alternate}
+.gorro-navideno[data-cae]{animation:gorro-cae .7s cubic-bezier(.34,1.56,.64,1) both,gorro-asiento 5s ease-in-out .7s infinite alternate}
+.gorro-bola{transform-box:fill-box;transform-origin:50% 0;animation:gorro-bola 3.5s ease-in-out infinite alternate}
+@keyframes gorro-cae{from{transform:translateY(-14px);opacity:0}30%{opacity:1}to{transform:translateY(0);opacity:1}}
+@keyframes gorro-asiento{from{transform:rotate(-1.5deg)}to{transform:rotate(1.5deg)}}
+@keyframes gorro-bola{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
 .nieve-navidena{position:fixed;inset:0;width:100vw;height:100dvh;z-index:70;pointer-events:none;opacity:1;transition:opacity 1.4s ease-out}
 .nieve-navidena[data-saliendo]{opacity:0}
-@media(prefers-reduced-motion:reduce){.gorro-navideno{animation:none}.nieve-navidena{display:none}}
+@media(prefers-reduced-motion:reduce){.gorro-navideno[data-listo],.gorro-navideno[data-cae],.gorro-bola{animation:none}.nieve-navidena{display:none}}

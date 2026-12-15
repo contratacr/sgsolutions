@@ -18,20 +18,31 @@ test('el gorro aparece en el logo de la cabecera y del pie, sin interceptar clic
  await expect(gorros.first()).toBeVisible();expect(await gorros.count()).toBeGreaterThanOrEqual(2);
  await expect(gorros.first()).toHaveAttribute('aria-hidden','true');
  expect(await gorros.first().evaluate(e=>getComputedStyle(e).pointerEvents)).toBe('none');
- expect(await gorros.first().evaluate(e=>getComputedStyle(e).animationName)).toBe('gorro-navideno');
+ expect(await gorros.first().evaluate(e=>getComputedStyle(e).animationName)).toMatch(/gorro-asiento/);
  const logo=await page.locator('header.cabecera img.logo').boundingBox(),gorro=await gorros.first().boundingBox();
+ // Sobre la letra G (52 %–100 % del ancho del logo), no sobre la S.
  expect(gorro!.x+gorro!.width/2).toBeGreaterThan(logo!.x+logo!.width*.6);
- expect(gorro!.y).toBeLessThan(logo!.y+logo!.height*.5);
+ expect(gorro!.x).toBeGreaterThan(logo!.x+logo!.width*.5);
+ expect(gorro!.y).toBeLessThan(logo!.y+logo!.height*.3);
  await expect(page.getByRole('img',{name:/SG Solutions/}).first()).toBeVisible();
+});
+test('la bolita se balancea y el gorro cae una sola vez por sesión',async({page})=>{
+ await page.goto('/');
+ expect(await page.locator('.gorro-bola').first().evaluate(e=>getComputedStyle(e).animationName)).toBe('gorro-bola');
+ await expect(page.locator('[data-gorro-navideno]').first()).toHaveAttribute('data-cae','1');
+ await page.reload();
+ await expect(page.locator('[data-gorro-navideno]').first()).toHaveAttribute('data-listo','1');
+ await expect(page.locator('[data-gorro-navideno]').first()).not.toHaveAttribute('data-cae','1');
 });
 test('con movimiento reducido el gorro no se mueve y no hay nieve',async({browser})=>{
  const ctx=await browser.newContext({reducedMotion:'reduce'}),page=await ctx.newPage();
  await page.goto('/');await expect(page.locator('[data-gorro-navideno]').first()).toBeVisible();
  expect(await page.locator('[data-gorro-navideno]').first().evaluate(e=>getComputedStyle(e).animationName)).toBe('none');
+ expect(await page.locator('.gorro-bola').first().evaluate(e=>getComputedStyle(e).animationName)).toBe('none');
  await page.waitForTimeout(3500);await expect(page.locator('canvas.nieve-navidena')).toHaveCount(0);
  await ctx.close();
 });
-test('la nieve cae sobre la portada, no intercepta clics, no mide y desaparece a los 12 s',async({page})=>{
+test('la nieve cae sobre la portada, no intercepta clics, no mide y desaparece tras los 12 s',async({page})=>{
  const medidas:string[]=[];
  await page.route('**/api/estadisticas',async r=>{medidas.push(r.request().postData()??'');await r.fulfill({status:204});});
  await page.clock.install();
@@ -42,7 +53,8 @@ test('la nieve cae sobre la portada, no intercepta clics, no mide y desaparece a
  const estilo=await nieve.evaluate(e=>{const s=getComputedStyle(e);return {pe:s.pointerEvents,pos:s.position,z:Number(s.zIndex)};});
  expect(estilo).toMatchObject({pe:'none',pos:'fixed'});expect(estilo.z).toBeLessThan(80);
  expect(await page.evaluate(()=>sessionStorage.getItem('sg-nieve-vista'))).toBe('1');
- await page.clock.runFor(9500);await expect(nieve).toHaveCount(0);
+ await page.clock.runFor(8000);await expect(nieve).toHaveCount(1); // dejó de generar, los que caen terminan de bajar
+ await page.clock.runFor(10000);await expect(nieve).toHaveCount(0);
  await page.reload();await page.clock.runFor(5000);await expect(nieve).toHaveCount(0); // una vez por sesión
  expect(medidas.filter(m=>/nieve|navid/i.test(m))).toEqual([]);
 });
