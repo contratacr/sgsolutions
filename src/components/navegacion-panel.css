@@ -19,9 +19,6 @@
 .panel-nav-cuenta{display:flex;align-items:center;gap:10px;min-width:0}
 .panel-nav-cuenta>p{display:none;margin:0}
 .panel-nav-cuenta form{margin:0}
-.panel-nav-idioma{display:flex;gap:2px;padding:2px;border-radius:8px;background:#ffffff12}
-.panel-nav-idioma button{min-width:36px;min-height:36px;border:0;border-radius:6px;background:transparent;color:var(--nav-texto);font:inherit;font-size:12px;font-weight:650;cursor:pointer}
-.panel-nav-idioma button[aria-pressed=true]{background:#fff;color:#102b3b}
 .panel-nav-salir{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 4px;border:0;background:transparent;color:var(--nav-texto);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
 .panel-nav-salir:hover{color:#fff}
 @media(min-width:1101px){
@@ -43,7 +40,7 @@
  .panel-nav-cuenta{flex-direction:column;align-items:stretch;gap:10px}
  .panel-nav-cuenta>p{display:grid;gap:2px;font-size:12px;color:var(--nav-tenue)}
  .panel-nav-cuenta>p strong{color:#fff;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- .panel-nav-idioma{align-self:flex-start}
+
  .panel-nav-salir{font-size:13px;padding:0}
 }
 @media(max-width:600px){.pedidos-reales-nav img{width:96px}.panel-nav-pie{gap:8px}.panel-nav-volver{font-size:0;gap:0}.panel-nav-volver svg{width:18px;height:18px}.panel-nav-salir{font-size:0;gap:0}.panel-nav-salir svg{width:18px;height:18px}}
