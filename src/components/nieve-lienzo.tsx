@@ -10,27 +10,27 @@ const CAPAS:Capa[]=[
 ];
 type Copo={x:number;y:number;r:number;v:number;a:number;rot:number;giro:number;f:number;w:number;deriva:number;espera:number;sprite:HTMLCanvasElement;activo:boolean};
 const rnd=(a:number,b:number)=>a+Math.random()*(b-a);
-/** Cristal de 6 brazos; 0 con ramitas en V, 1 copo simple de brazos limpios. Trazo azulado ancho debajo y blanco encima. */
-function dibujarCopo(c:CanvasRenderingContext2D,R:number,forma:number,color:string,ancho:number){
+/** Un único modelo de copo: cristal de 6 brazos con dos ramitas en V por brazo. Trazo azulado ancho debajo y blanco encima. */
+function dibujarCopo(c:CanvasRenderingContext2D,R:number,color:string,ancho:number){
  c.strokeStyle=color;c.lineCap='round';c.lineJoin='round';c.lineWidth=ancho;
  c.beginPath();
  for(let i=0;i<6;i++){
   c.save();c.rotate(i*Math.PI/3);
   c.moveTo(0,0);c.lineTo(R,0);
-  if(forma===0){for(const k of [.4,.68]){c.moveTo(R*k,0);c.lineTo(R*(k+.2),R*.2);c.moveTo(R*k,0);c.lineTo(R*(k+.2),-R*.2);}}
+  for(const k of [.4,.68]){c.moveTo(R*k,0);c.lineTo(R*(k+.2),R*.2);c.moveTo(R*k,0);c.lineTo(R*(k+.2),-R*.2);}
   c.restore();
  }
  c.stroke();
 }
-function crearSprite(R:number,forma:number,desenfoque:number,dpr:number){
+function crearSprite(R:number,desenfoque:number,dpr:number){
  const lado=Math.ceil((R*2+10)*dpr),s=document.createElement('canvas');s.width=s.height=lado;
  const c=s.getContext('2d')!;c.scale(dpr,dpr);c.translate(lado/dpr/2,lado/dpr/2);
  if(desenfoque&&'filter' in c)c.filter=`blur(${desenfoque}px)`;
  const grosor=Math.max(1.1,R*.16);
  c.shadowColor='rgba(40,80,130,.35)';c.shadowBlur=R*.3;c.shadowOffsetY=R*.1;
- dibujarCopo(c,R,forma,'rgba(70,115,165,.9)',grosor+2);
+ dibujarCopo(c,R,'rgba(70,115,165,.9)',grosor+2);
  c.shadowColor='transparent';c.shadowBlur=0;c.shadowOffsetY=0;
- dibujarCopo(c,R,forma,'#fff',grosor);
+ dibujarCopo(c,R,'#fff',grosor);
  return s;
 }
 /** Nieve ligera en un lienzo: copos de cristal en 3 capas, ~12 s por sesión; los que ya caen terminan de bajar y se apaga todo. */
@@ -44,7 +44,7 @@ export function NieveLienzo(){
   medir();
   for(const capa of CAPAS)for(let i=0;i<(movil?capa.nm:capa.n);i++){
    const r=rnd(...capa.r);
-   copos.push({x:rnd(0,ancho),y:-r*2.5,r,v:rnd(...capa.v),a:rnd(...capa.a),rot:rnd(0,6.28),giro:rnd(-capa.giro,capa.giro),f:rnd(0,6.28),w:rnd(.35,.8),deriva:capa.deriva,espera:rnd(0,DURACION_MS*.55)/1000,sprite:crearSprite(r,i%2,capa.desenfoque,dpr),activo:false});
+   copos.push({x:rnd(0,ancho),y:-r*2.5,r,v:rnd(...capa.v),a:rnd(...capa.a),rot:rnd(0,6.28),giro:rnd(-capa.giro,capa.giro),f:rnd(0,6.28),w:rnd(.35,.8),deriva:capa.deriva,espera:rnd(0,DURACION_MS*.55)/1000,sprite:crearSprite(r,capa.desenfoque,dpr),activo:false});
   }
   let t0=0;
   const pintar=(t:number)=>{

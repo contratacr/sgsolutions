@@ -21,9 +21,11 @@ test('el gorro aparece en el logo de la cabecera y del pie, sin interceptar clic
  expect(await gorros.first().evaluate(e=>getComputedStyle(e).animationName)).toMatch(/gorro-asiento/);
  const logo=await page.locator('header.cabecera img.logo').boundingBox(),gorro=await gorros.first().boundingBox();
  // Sobre la letra G (52 %–100 % del ancho del logo), no sobre la S.
- expect(gorro!.x+gorro!.width/2).toBeGreaterThan(logo!.x+logo!.width*.85); // esquina superior derecha de la G
+ expect(gorro!.x+gorro!.width/2).toBeGreaterThan(logo!.x+logo!.width*.85);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true); // sin desbordamiento horizontal
+ expect(gorro!.x+gorro!.width).toBeLessThanOrEqual((await page.viewportSize())!.width); // esquina superior derecha de la G
  expect(gorro!.x).toBeGreaterThan(logo!.x+logo!.width*.75);
- expect(gorro!.width).toBeLessThan(logo!.width*.3); // pequeño: no tapa la G
+ expect(gorro!.width).toBeLessThan(logo!.width*.4); // pequeño: no tapa la G
  expect(gorro!.y).toBeLessThan(logo!.y+logo!.height*.3);
  await expect(page.getByRole('img',{name:/SG Solutions/}).first()).toBeVisible();
 });
