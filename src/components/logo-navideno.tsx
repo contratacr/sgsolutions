@@ -1,24 +1,11 @@
-'use client';
-import {useLayoutEffect,useRef} from 'react';
 import {navidadActiva} from '@/lib/navidad';
-const CLAVE='sg-gorro-visto';
-let cae:boolean|undefined,primera=0;
-/** Una sola vez por sesión, y solo en los logos que aparecen junto con el primero, el gorro cae y rebota. */
-function debeCaer(){
- if(cae!==undefined)return cae&&performance.now()-primera<2000;
- cae=false;primera=performance.now();
- try{if(!sessionStorage.getItem(CLAVE)){sessionStorage.setItem(CLAVE,'1');cae=true;}}catch{}
- return cae;
-}
 /**
  * Gorro de Santa decorativo puesto sobre la letra G del logo (la G ocupa del 52 % al 100 % del ancho del archivo); el gorro es grande, centrado sobre su parte superior.
  * Se posiciona en % sobre el contenedor del logo, no toca los archivos del logo y se apaga fuera de temporada.
  */
 export function LogoNavideno({children}:{children:React.ReactNode}){
- const gorro=useRef<SVGSVGElement>(null),activo=navidadActiva();
- useLayoutEffect(()=>{const g=gorro.current;if(!g)return;if(debeCaer())g.dataset.cae='1';g.dataset.listo='1';},[]);
- if(!activo)return <>{children}</>;
- return <span className="logo-navideno">{children}<svg ref={gorro} className="gorro-navideno" viewBox="600 -200 700 580" aria-hidden="true" focusable="false" data-gorro-navideno="">
+ if(!navidadActiva())return <>{children}</>;
+ return <span className="logo-navideno">{children}<svg className="gorro-navideno" viewBox="600 -200 700 580" aria-hidden="true" focusable="false" data-gorro-navideno="">
   <defs><linearGradient id="rojo-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f04552"/><stop offset="1" stopColor="#b30f1f"/></linearGradient><filter id="sombra-g" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#000" floodOpacity=".45"/></filter></defs>
   <g className="gorro-cuerpo"><g transform="translate(960,62) rotate(22) scale(.86)" filter="url(#sombra-g)"><path d="M-250 -25C-260 -170 -120 -270 30 -262C150 -255 250 -200 300 -110C345 -40 400 20 404 84L352 88C350 44 300 8 215 -12C150 -42 60 -30 -40 -25Z" fill="url(#rojo-g)"/>
 <path d="M-230 -40C-230 -150 -140 -230 -10 -238C-70 -170 -90 -100 -90 -36Z" fill="#fff" opacity=".16"/>

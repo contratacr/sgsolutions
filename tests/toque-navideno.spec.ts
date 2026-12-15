@@ -18,7 +18,6 @@ test('el gorro aparece en el logo de la cabecera y del pie, sin interceptar clic
  await expect(gorros.first()).toBeVisible();expect(await gorros.count()).toBeGreaterThanOrEqual(2);
  await expect(gorros.first()).toHaveAttribute('aria-hidden','true');
  expect(await gorros.first().evaluate(e=>getComputedStyle(e).pointerEvents)).toBe('none');
- expect(await gorros.first().evaluate(e=>getComputedStyle(e).animationName)).toMatch(/gorro-asiento/);
  const logo=await page.locator('header.cabecera img.logo').boundingBox(),gorro=await gorros.first().boundingBox();
  // Sobre la letra G (52 %–100 % del ancho del logo), no sobre la S.
  expect(gorro!.x+gorro!.width/2).toBeGreaterThan(logo!.x+logo!.width*.6); // centrado sobre la parte superior de la G (52 %–100 %)
@@ -30,13 +29,13 @@ test('el gorro aparece en el logo de la cabecera y del pie, sin interceptar clic
  expect(gorro!.y).toBeLessThan(logo!.y+logo!.height*.3);
  await expect(page.getByRole('img',{name:/SG Solutions/}).first()).toBeVisible();
 });
-test('la bolita se balancea y el gorro cae una sola vez por sesión',async({page})=>{
+test('el gorro sale ya puesto en el HTML del servidor, sin caída, y solo la bolita se balancea',async({request,page})=>{
+ const html=await (await request.get('/')).text();
+ expect(html).toContain('data-gorro-navideno');
+ expect(html).not.toContain('visibility:hidden');
  await page.goto('/');
  expect(await page.locator('.gorro-bola').first().evaluate(e=>getComputedStyle(e).animationName)).toBe('gorro-bola');
- await expect(page.locator('[data-gorro-navideno]').first()).toHaveAttribute('data-cae','1');
- await page.reload();
- await expect(page.locator('[data-gorro-navideno]').first()).toHaveAttribute('data-listo','1');
- await expect(page.locator('[data-gorro-navideno]').first()).not.toHaveAttribute('data-cae','1');
+ expect(await page.locator('[data-gorro-navideno]').first().evaluate(e=>[getComputedStyle(e).visibility,getComputedStyle(e).animationName])).toEqual(['visible','none']);
 });
 test('con movimiento reducido el gorro no se mueve y no hay nieve',async({browser})=>{
  const ctx=await browser.newContext({reducedMotion:'reduce'}),page=await ctx.newPage();

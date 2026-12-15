@@ -1,0 +1,10 @@
+/*
+ * Zona segura del teléfono (notch, hora y batería). Con viewport-fit=cover y la barra de estado translúcida, la página se dibuja
+ * también bajo la barra de estado: el cuerpo deja ese espacio libre y una franja fija del color de la cabecera lo cubre, de modo
+ * que iOS muestre siempre oscuro (texto de la barra en blanco) y nunca un degradado claro. Sin muesca todos los valores son 0.
+ */
+body{padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:#091725;z-index:100000;pointer-events:none}
+.menu-panel{padding-top:env(safe-area-inset-top)}
+.whatsapp-flotante{bottom:calc(22px + env(safe-area-inset-bottom))}
+@media(max-width:900px){body:has(.inicio-triptico) .inicio-triptico{height:calc(100svh - var(--sg-altura-nav) - 30px - env(safe-area-inset-top))}.whatsapp-flotante{bottom:calc(16px + env(safe-area-inset-bottom))}}

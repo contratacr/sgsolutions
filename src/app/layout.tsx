@@ -39,16 +39,17 @@ import './panel/soporte/soporte.css';
 import './panel/estadisticas/estadisticas.css';
 import './campos-moviles.css';
 import './panel-diseno.css';
+import './zona-segura.css';
 import {RevelarScroll} from '@/components/revelar-scroll';
 import {COLOR_CABECERA} from '@/lib/tema';
 import {NieveNavidena} from '@/components/nieve-navidena';
 import {ValidacionNativa} from '@/components/validacion-nativa';
 
 /** Color de la cabecera: la barra de estado del teléfono (Android, y iPhone con la app en la pantalla de inicio) lo toma para no mostrar una franja clara. */
-export const viewport: Viewport = {themeColor: COLOR_CABECERA};
+export const viewport: Viewport = {themeColor: COLOR_CABECERA, viewportFit: 'cover'};
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('Marca');
-  return { title: {default: t('nombre'), template: `%s | ${t('nombre')}`}, description: t('descripcion'), appleWebApp: {capable: true, title: t('nombre'), statusBarStyle: 'black'} };
+  return { title: {default: t('nombre'), template: `%s | ${t('nombre')}`}, description: t('descripcion'), appleWebApp: {capable: true, title: t('nombre'), statusBarStyle: 'black-translucent'}, other: {'apple-mobile-web-app-capable': 'yes'} };
 }
 export default async function DisenoRaiz({children}: {children: React.ReactNode}) {
   const t = await getTranslations('Navegacion');
