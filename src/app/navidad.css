@@ -1,7 +1,7 @@
 .logo-navideno{position:relative;display:inline-block;line-height:0;vertical-align:top}
 /* Posición en % del logo: sobre la G (52 %–100 % del ancho), con el borde de piel sobre su tapa roja y la bolita colgando a la derecha. */
 .gorro-navideno{position:absolute;left:50%;top:-39.5%;width:58.33%;height:auto;overflow:visible;pointer-events:none}
-.gorro-bola{transform-box:fill-box;transform-origin:50% 0;animation:gorro-bola 3.5s ease-in-out infinite alternate}
+.gorro-bola{transform-box:fill-box;transform-origin:50% 0;will-change:transform;animation:gorro-bola 3.5s ease-in-out infinite alternate}
 @keyframes gorro-bola{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
 .nieve-navidena{position:fixed;top:10px;left:0;width:100vw;height:100dvh;z-index:70;pointer-events:none;overflow:hidden;contain:strict;opacity:1;transition:opacity 1.4s ease-out}
 .nieve-copo{position:absolute;left:0;top:0;width:var(--t);height:var(--t);margin:calc(var(--t)/-2) 0 0 calc(var(--t)/-2);will-change:transform,opacity;animation:nieve-caer linear both;opacity:0}
@@ -9,7 +9,11 @@
 @keyframes nieve-caer{0%{transform:translate3d(var(--x),-24px,0);opacity:0}6%{opacity:var(--a)}78%{opacity:var(--a)}100%{transform:translate3d(var(--x),calc(100dvh + 24px),0);opacity:0}}
 @keyframes nieve-deriva{from{transform:translate3d(calc(var(--dd)*-1),0,0) rotate(var(--r0)) scale(var(--s))}to{transform:translate3d(var(--dd),0,0) rotate(var(--r1)) scale(var(--s))}}
 .nieve-navidena[data-saliendo]{opacity:0}
-@media(prefers-reduced-motion:reduce){.gorro-bola{animation:none}}
+@media(prefers-reduced-motion:reduce){.gorro-bola{animation:none}
+/* La nieve calma (5 s) es una excepción decidida: la regla global de movimiento reducido apaga toda animación con !important, así que aquí se restablece solo para la nieve. */
+.nieve-navidena{transition:opacity 1.4s ease-out!important}
+.nieve-navidena .nieve-copo{animation-name:nieve-caer!important;animation-duration:var(--dur)!important;animation-delay:var(--ret)!important;animation-iteration-count:var(--n)!important;animation-timing-function:linear!important;animation-fill-mode:both!important}
+.nieve-navidena .nieve-copo>i{animation-name:nieve-deriva!important;animation-duration:var(--dd2)!important;animation-timing-function:ease-in-out!important;animation-iteration-count:infinite!important;animation-direction:alternate!important}}
 .nieve-navidena{animation:nieve-entra .5s ease-out}
 @keyframes nieve-entra{from{opacity:0}}
 .navegacion .logo-navideno{margin-top:10px}

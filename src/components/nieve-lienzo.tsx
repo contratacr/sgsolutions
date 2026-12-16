@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useState,type CSSProperties} from 'react';
-const DURACION_S=12,ESPERA_FINAL_MS=8000,DESVANECER_MS=1500;
+// Se generan copos nuevos hasta los 7 s, los que ya caen siguen bajando y todo se funde para terminar a los 10 s (tope duro 10.5 s).
+const DURACION_S=7,SALIDA_MS=8500,TOTAL_MS=10000,DESVANECER_MS=1500;
 // Versión calma para quien pidió reducir el movimiento: mitad de copos, caída ~40 % más lenta, sin deriva ni giro y solo 5 s en total.
 const CALMA_TOTAL_MS=5000;
 type Capa={n:number;nm:number;r:[number,number];caida:[number,number];a:[number,number];desenfoque:number;giro:number;deriva:number};
@@ -51,18 +52,18 @@ function generar(calma:boolean):Copo[]{
 }
 /**
  * Nieve ligera hecha con elementos compuestos en la GPU (translate3d y keyframes), sin trabajo por fotograma en JavaScript.
- * ~12 s por sesión: cada copo repite su caída hasta ese tiempo y después termina de bajar; al acabar todos se retira todo.
+ * ~10 s por sesión: cada copo repite su caída hasta los 7 s y después los que ya caen terminan de bajar con fundido; al acabar se retira todo.
  */
 export function NieveLienzo({calma=false}:{calma?:boolean}){
  // Este componente solo se monta en el navegador, después de la carga diferida, por eso puede leer la ventana al iniciar.
  const [copos]=useState<Copo[]>(()=>generar(calma)),[fin,setFin]=useState(false),[saliendo,setSaliendo]=useState(false),[terminados,setTerminados]=useState(0);
  useEffect(()=>{
-  const t2=window.setTimeout(()=>setSaliendo(true),calma?CALMA_TOTAL_MS-DESVANECER_MS:(DURACION_S*1000)+ESPERA_FINAL_MS);
-  const t3=window.setTimeout(()=>setFin(true),calma?CALMA_TOTAL_MS:(DURACION_S*1000)+ESPERA_FINAL_MS+DESVANECER_MS);
+  const t2=window.setTimeout(()=>setSaliendo(true),calma?CALMA_TOTAL_MS-DESVANECER_MS:SALIDA_MS);
+  const t3=window.setTimeout(()=>setFin(true),calma?CALMA_TOTAL_MS:TOTAL_MS);
   const oculta=()=>{if(document.hidden)setFin(true);};
   document.addEventListener('visibilitychange',oculta);
   return()=>{clearTimeout(t2);clearTimeout(t3);document.removeEventListener('visibilitychange',oculta);};
  },[calma]);
  if(fin||terminados>=copos.length)return null;
- return <div className="nieve-navidena" data-saliendo={saliendo?'1':undefined} data-calma={calma?'1':undefined} aria-hidden="true">{copos.map(p=><span key={p.id} className="nieve-copo" onAnimationEnd={e=>{if(e.target===e.currentTarget)setTerminados(n=>n+1);}} style={{'--x':`${p.x}px`,'--a':p.a,'--t':`${p.tam}px`,animationDuration:`${p.dur}s`,animationDelay:`${p.retraso}s`,animationIterationCount:p.vueltas} as CSSProperties}><i style={{backgroundImage:`url(${p.sprite})`,'--dd':`${p.dd}px`,'--r0':`${p.r0}deg`,'--r1':`${p.r1}deg`,'--s':p.escala,animationDuration:`${p.deriva}s`} as CSSProperties}/></span>)}</div>;
+ return <div className="nieve-navidena" data-saliendo={saliendo?'1':undefined} data-calma={calma?'1':undefined} aria-hidden="true">{copos.map(p=><span key={p.id} className="nieve-copo" onAnimationEnd={e=>{if(e.target===e.currentTarget)setTerminados(n=>n+1);}} style={{'--x':`${p.x}px`,'--a':p.a,'--t':`${p.tam}px`,'--dur':`${p.dur}s`,'--ret':`${p.retraso}s`,'--n':p.vueltas,'--dd2':`${p.deriva}s`,animationDuration:`${p.dur}s`,animationDelay:`${p.retraso}s`,animationIterationCount:p.vueltas} as CSSProperties}><i style={{backgroundImage:`url(${p.sprite})`,'--dd':`${p.dd}px`,'--r0':`${p.r0}deg`,'--r1':`${p.r1}deg`,'--s':p.escala,animationDuration:`${p.deriva}s`} as CSSProperties}/></span>)}</div>;
 }

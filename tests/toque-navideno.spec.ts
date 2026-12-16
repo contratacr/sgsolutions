@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {navidadActiva,rutaConNieve} from '../src/lib/navidad';
-// Toque navideño: gorro en el logo y nieve ~12 s por sesión solo en el sitio público, dentro de la temporada.
+// Toque navideño: gorro en el logo y nieve ~10 s por sesión solo en el sitio público, dentro de la temporada.
 const CR=(f:string)=>Date.parse(`${f}-06:00`);
 test('la temporada va del 1 de diciembre al 6 de enero, hora de Costa Rica',()=>{
  expect(navidadActiva(CR('2026-11-30T23:59:59'))).toBe(false);
@@ -59,6 +59,7 @@ test('con movimiento reducido el gorro no se mueve y la nieve es calma: mitad de
  expect(await page.locator('.gorro-bola').first().evaluate(e=>getComputedStyle(e).animationName)).toBe('none');
  await page.clock.runFor(2500);
  const nieve=page.locator('div.nieve-navidena');await expect(nieve).toHaveCount(1);await expect(nieve).toHaveAttribute('data-calma','1');
+ expect(await page.locator('.nieve-copo').first().evaluate(e=>getComputedStyle(e).animationName)).toBe('nieve-caer'); // la regla global de movimiento reducido no la apaga
  const copos=await page.locator('.nieve-copo').count();expect(copos).toBeGreaterThan(0);expect(copos).toBeLessThanOrEqual(25);
  expect(await page.locator('.nieve-copo>i').first().evaluate(e=>getComputedStyle(e).getPropertyValue('--dd').trim())).toBe('0px');
  const r=await page.locator('.nieve-copo>i').first().evaluate(e=>[getComputedStyle(e).getPropertyValue('--r0').trim(),getComputedStyle(e).getPropertyValue('--r1').trim()]);expect(r[0]).toBe(r[1]);
@@ -72,7 +73,7 @@ test('si sessionStorage no está disponible la nieve sale igual (límite en memo
  await expect(page.locator('div.nieve-navidena')).toHaveCount(1);
  await ctx.close();
 });
-test('la nieve cae sobre la portada, no intercepta clics, no mide y desaparece tras los 12 s',async({page})=>{
+test('la nieve cae sobre la portada, no intercepta clics, no mide y desaparece a los ~10 s',async({page})=>{
  const medidas:string[]=[];
  await page.route('**/api/estadisticas',async r=>{medidas.push(r.request().postData()??'');await r.fulfill({status:204});});
  await page.clock.install();
@@ -83,8 +84,8 @@ test('la nieve cae sobre la portada, no intercepta clics, no mide y desaparece t
  const estilo=await nieve.evaluate(e=>{const s=getComputedStyle(e);return {pe:s.pointerEvents,pos:s.position,z:Number(s.zIndex)};});
  expect(estilo).toMatchObject({pe:'none',pos:'fixed'});expect(estilo.z).toBeLessThan(80);
  expect(await page.evaluate(()=>sessionStorage.getItem('sg-nieve-vista'))).toBe('1');
- await page.clock.runFor(8000);await expect(nieve).toHaveCount(1); // dejó de generar, los que caen terminan de bajar
- await page.clock.runFor(10000);await expect(nieve).toHaveCount(0);
+ await page.clock.runFor(4000);await expect(nieve).toHaveCount(1); // a los 8 s: dejó de generar, los que caen terminan de bajar con fundido
+ await page.clock.runFor(2600);await expect(nieve).toHaveCount(0); // tope duro 10.5 s
  await page.reload();await page.clock.runFor(5000);await expect(nieve).toHaveCount(0); // una vez por sesión: al recargar en la misma pestaña no vuelve a nevar
  expect(medidas.filter(m=>/nieve|navid/i.test(m))).toEqual([]);
 });
