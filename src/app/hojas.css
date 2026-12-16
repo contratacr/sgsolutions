@@ -34,18 +34,60 @@
 
 /* Cosas que ocurren una vez al entrar (data-visto): título que se enciende, tarjetas que se enderezan, foto que se aclara. */
 @media(prefers-reduced-motion:no-preference){
- [data-hojas=activas] .hoja h2{--apagado:#b7c4d0;transition:color .9s ease}
- [data-hojas=activas] .hoja-oscura h2{--apagado:#3d566d}
- [data-hojas=activas] .hoja h2:not([data-visto]){color:var(--apagado)}
- [data-hojas=activas] :is(.plan,.servicio){transition:transform .9s cubic-bezier(.22,1,.36,1)}
- [data-hojas=activas] :is(.plan,.servicio):not([data-visto]){transform:perspective(1100px) translateY(46px) rotateX(13deg) scale(.95);transform-origin:50% 100%}
- [data-hojas=activas] :is(.plan,.servicio)[data-visto][data-giro]{transform:perspective(1100px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out}
- [data-hojas=activas] .proyecto-imagen img{transition:filter 1s cubic-bezier(.22,1,.36,1),transform 1.3s cubic-bezier(.22,1,.36,1)}
- [data-hojas=activas] .proyecto-imagen:not([data-visto]) img{filter:blur(10px);transform:scale(1.08)}
- [data-arrancando] :is(.hoja h2,.plan,.servicio,.proyecto-imagen img){transition:none!important}
+ [data-mov=activo] h2{--apagado:#b7c4d0;transition:color .9s ease}
+ [data-mov=activo] .hoja-oscura h2{--apagado:#3d566d}
+ [data-mov=activo] h2:not([data-visto]){color:var(--apagado)}
+ [data-mov=activo] :is(.plan,.servicio){transition:transform .9s cubic-bezier(.22,1,.36,1)}
+ [data-mov=activo] :is(.plan,.servicio):not([data-visto]){transform:perspective(1100px) translateY(46px) rotateX(13deg) scale(.95);transform-origin:50% 100%}
+ [data-mov=activo] :is(.plan,.servicio)[data-visto][data-giro]{transform:perspective(1100px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out}
+ [data-mov=activo] :is(.proyecto-imagen,.ubicacion-foto) img{transition:filter 1s cubic-bezier(.22,1,.36,1),transform 1.3s cubic-bezier(.22,1,.36,1)}
+ [data-mov=activo] :is(.proyecto-imagen,.ubicacion-foto):not([data-visto]) img{filter:blur(10px);transform:scale(1.08)}
+ [data-arrancando] :is(h2,.plan,.servicio,.proyecto-imagen img,.ubicacion-foto img){transition:none!important}
 }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
  .hoja .plan-destacado{overflow:hidden}
  .hoja .plan-destacado::after{content:'';position:absolute;top:0;bottom:0;left:0;width:300%;pointer-events:none;background:linear-gradient(105deg,transparent 38%,#ffffff2e 48%,#ffffff0d 54%,transparent 62%);transform:translateX(-80%);animation:brillo-plan 7s ease-in-out 2.8s infinite}
  @keyframes brillo-plan{0%{transform:translateX(-80%)}32%,100%{transform:translateX(13%)}}
+}
+
+/* Entradas al cargar y detalles por página (una sola vez, solo transform y opacity). Cada página tiene la suya para no repetir el mismo efecto. */
+.nosotros-pagina [data-mov=activo] .contacto-grid h2{--apagado:#5f7b92}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes mov-subir{from{opacity:0;transform:translateY(22px)}}
+ @keyframes mov-subir-texto{from{transform:translateY(26px)}}
+ @keyframes mov-lado{from{opacity:0;transform:translateX(30px)}}
+ @keyframes mov-asentar{from{transform:scale(1.2)}}
+ @keyframes mov-abrir{from{clip-path:inset(9% 6% round 30px)}to{clip-path:inset(0 round 0)}}
+ /* Empresas: la foto de la portada se asienta (zoom de 1,2 a 1) y el texto sube. */
+ .empresas-editorial .empresa-portada-imagen img{animation:mov-asentar 1.7s cubic-bezier(.22,1,.36,1) backwards}
+ .empresas-editorial .empresa-portada h1{animation:mov-subir-texto .9s cubic-bezier(.35,0,0,1) backwards}
+ .empresas-editorial .empresa-descripcion{animation:mov-subir .9s cubic-bezier(.35,0,0,1) .12s backwards}
+ .empresas-editorial .empresa-portada-acciones{animation:mov-subir .9s cubic-bezier(.35,0,0,1) .24s backwards}
+ /* Soporte: la lista de resumen entra desde la derecha, una tras otra; la foto de proceso se desplaza sola al pasar (parallax en CSS). */
+ .soporte-editorial .soporte-bienvenida h1{animation:mov-subir-texto .9s cubic-bezier(.35,0,0,1) backwards}
+ .soporte-editorial .soporte-resumen li{animation:mov-lado .9s cubic-bezier(.35,0,0,1) backwards}
+ .soporte-editorial .soporte-resumen li:nth-child(1){animation-delay:.15s}
+ .soporte-editorial .soporte-resumen li:nth-child(2){animation-delay:.3s}
+ .soporte-editorial .soporte-resumen li:nth-child(3){animation-delay:.45s}
+ .soporte-editorial .soporte-cercano figure{overflow:hidden}
+ /* Nosotros: la foto de cabecera se abre desde un marco redondeado y se asienta. */
+ .nosotros-pagina .area-foto{animation:mov-abrir 1.5s cubic-bezier(.22,1,.36,1) backwards}
+ .nosotros-pagina .area-foto img{animation:mov-asentar 1.8s cubic-bezier(.22,1,.36,1) backwards}
+ .nosotros-pagina .area-hero h1{animation:mov-subir-texto .9s cubic-bezier(.35,0,0,1) backwards}
+ /* Contacto: las tres vías de contacto suben en cascada. */
+ .contacto-pagina>h1{animation:mov-subir-texto .9s cubic-bezier(.35,0,0,1) backwards}
+ .contacto-pagina .contactos-grid>a{animation:mov-subir .8s cubic-bezier(.35,0,0,1) backwards}
+ .contacto-pagina .contactos-grid>a:nth-child(1){animation-delay:.12s}
+ .contacto-pagina .contactos-grid>a:nth-child(2){animation-delay:.24s}
+ .contacto-pagina .contactos-grid>a:nth-child(3){animation-delay:.36s}
+}
+@supports(animation-timeline:view()){@media(prefers-reduced-motion:no-preference){
+ @keyframes paralaje{from{transform:translateY(-6%) scale(1.14)}to{transform:translateY(6%) scale(1.14)}}
+ .soporte-editorial .soporte-cercano figure img{animation:paralaje linear both;animation-timeline:view();animation-range:cover 0% cover 100%}
+}}
+
+/* Cada hoja que va a ser cubierta ocupa al menos una pantalla, así la hoja siguiente entra completa y el oscurecimiento empieza justo cuando la cubre. */
+@media(prefers-reduced-motion:no-preference){
+ [data-hojas=activas]>.hoja:not(:last-child){min-height:100svh}
+ .nosotros-pagina [data-hojas=activas]>.hoja:not(:last-child){display:grid;align-content:center}
 }

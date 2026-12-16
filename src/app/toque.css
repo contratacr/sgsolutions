@@ -1,0 +1,10 @@
+/* Respuesta al toque: los botones se hunden un poco al presionarlos.
+   Solo escala (propiedad compuesta), sin tocar layout; en pagos queda quieto. */
+:root{--curva-salida:cubic-bezier(.23,1,.32,1);--curva-mover:cubic-bezier(.77,0,.175,1)}
+@media(prefers-reduced-motion:no-preference){
+  :is(.boton,.boton-naranja,.boton-azul,.boton-contorno,.boton-icono){
+    transition:background .18s,color .18s,border-color .18s,box-shadow .18s,transform .18s var(--curva-salida),scale .16s var(--curva-salida);
+  }
+  :is(.boton,.boton-naranja,.boton-azul,.boton-contorno,.boton-icono):active:not(:disabled){scale:.97}
+  .compra-pagina :is(.boton,.boton-naranja,.boton-azul,.boton-contorno):active{scale:1}
+}

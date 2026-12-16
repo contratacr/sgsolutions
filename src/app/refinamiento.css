@@ -20,7 +20,8 @@ h2 { font-weight: 550; }
 .pie-grid { gap: 50px; }
 .pie-logo { max-width: 200px; }
 .pie-links { display: flex; flex-direction: column; gap: 8px; }
-.pie a:hover { color: #fff; }
+@media (hover:hover) and (pointer:fine) {
+.pie a:hover { color: #fff; } }
 
 /* Tienda: fotografía editorial, categorías visuales y herramientas discretas. */
 .tienda-editorial { background: #ffffff; }
@@ -45,7 +46,8 @@ h2 { font-weight: 550; }
 .categoria-miniatura img { object-fit: cover; border-radius: 50%; }
 .categorias-visuales button[aria-pressed="true"] { color: var(--azul); font-weight: 600; }
 .categorias-visuales button[aria-pressed="true"] .categoria-miniatura { outline-color: var(--azul); }
-.categorias-visuales button:hover .categoria-miniatura { transform: translateY(-3px); }
+@media (hover:hover) and (pointer:fine) {
+.categorias-visuales button:hover .categoria-miniatura { transform: translateY(-3px); } }
 .catalogo-herramientas { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 25px; }
 .catalogo-herramientas .conteo { margin: 0; font-size: .8rem; }
 .busqueda-equipo { display: flex; align-items: center; gap: 10px; padding: 0 15px; border: 1px solid var(--borde); border-radius: 8px; min-height: 46px; width: min(350px,70%); background: white; color: var(--suave); }
@@ -56,11 +58,13 @@ h2 { font-weight: 550; }
 .catalogo-grid { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 25px; }
 .producto { grid-column: span 2; border: 1px solid #e0e7ed; border-radius: 15px; background: white; transition: box-shadow .25s; }
 .producto:nth-child(-n+2) { grid-column: span 3; }
-.producto:hover { box-shadow: 0 9px 35px #1836520d; }
+@media (hover:hover) and (pointer:fine) {
+.producto:hover { box-shadow: 0 9px 35px #1836520d; } }
 .producto-imagen { height: 245px; overflow: hidden; }
 .producto:nth-child(-n+2) .producto-imagen { height: 330px; }
 .producto-imagen img { transition: transform .35s ease-out; }
-.producto:hover .producto-imagen img { transform: scale(1.025); }
+@media (hover:hover) and (pointer:fine) {
+.producto:hover .producto-imagen img { transform: scale(1.025); } }
 .producto-etiqueta { position: absolute; top: 16px; left: 16px; padding: 7px 11px; background: #ffffffed; color: #233d53; border-radius: 30px; font-size: .65rem; }
 .producto-cuerpo { padding: 26px; }
 .producto h3 { font-size: 1.35rem; letter-spacing: -.025em; font-weight: 500; }
@@ -89,7 +93,8 @@ h2 { font-weight: 550; }
 .soporte-editorial .ayuda-opcion > svg { width: 38px; height: 38px; margin-bottom: 22px; }
 .soporte-editorial .ayuda-opcion h3 { font-size: 1.12rem; font-weight: 500; }
 .soporte-editorial .ayuda-opcion p { max-width: 265px; font-size: .85rem; }
-.soporte-editorial .ayuda-opcion:hover { background: #ffffff; }
+@media (hover:hover) and (pointer:fine) {
+.soporte-editorial .ayuda-opcion:hover { background: #ffffff; } }
 .soporte-cercano { display: grid; grid-template-columns: 1fr 1fr; gap: 70px; align-items: center; padding-block: 18px 35px; }
 .soporte-cercano figure { position: relative; min-height: 465px; border-radius: 17px; overflow: hidden; height: 100%; }
 .soporte-cercano figure > img { object-fit: cover; }
@@ -128,8 +133,10 @@ h2 { font-weight: 550; }
 .empresas-editorial .servicio h3 { font-weight: 500; }
 .empresas-editorial .servicio p { margin-top: 10px; font-size: .9rem; }
 .empresas-editorial .servicio-flecha { left: auto; right: 0; top: 30px; }
-.empresas-editorial .servicio:hover { background: transparent; }
-.empresas-editorial .servicio:hover .servicio-flecha { color: var(--naranja-oscuro); }
+@media (hover:hover) and (pointer:fine) {
+.empresas-editorial .servicio:hover { background: transparent; } }
+@media (hover:hover) and (pointer:fine) {
+.empresas-editorial .servicio:hover .servicio-flecha { color: var(--naranja-oscuro); } }
 .proyecto-imagen { height: 370px; border-radius: 14px; }
 .proyecto h3 { font-weight: 500; font-size: 1.4rem; }
 .proyecto p { font-size: .9rem; }
@@ -189,4 +196,4 @@ h2 { font-weight: 550; }
   .proyecto-imagen { height: 300px; }
 }
 @media (max-width: 520px) { .catalogo-grid { grid-template-columns: 1fr; } .producto-imagen, .producto:nth-child(-n+2) .producto-imagen { height: 285px; } }
-@media (prefers-reduced-motion: reduce) { .categorias-visuales button:hover .categoria-miniatura, .producto:hover .producto-imagen img { transform: none; } }
+@media (prefers-reduced-motion: reduce) { @media (hover:hover) and (pointer:fine) { .categorias-visuales button:hover .categoria-miniatura,.producto:hover .producto-imagen img { transform: none; } } }
