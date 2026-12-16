@@ -1,4 +1,5 @@
 import {contactoSitio} from '@/lib/contacto-sitio-servidor';
+import {RevelarCasos} from '@/components/revelar-casos';
 import {Palabras} from '@/components/palabras';
 import {GaleriaCaso} from '@/components/galeria-caso';
 import './casos.css';
@@ -17,7 +18,7 @@ export default async function Casos(){
  const n=await getTranslations('Navegacion');
  const idioma=await getLocale();
  const casos=(await leerContenidoRapido()).casos.filter(c=>c.publicado);
- return <main id="contenido" className="casos-pagina historias">
+ return <main id="contenido" className="casos-pagina historias"><RevelarCasos/>
   <header className="contenedor casos-intro"><p className="etiqueta">{t('etiqueta')}</p><h1><Palabras texto={t('titulo')}/></h1><p>{t('descripcion')}</p></header>
   <section className="contenedor casos-lista" aria-label={t('galeria')}>
    {casos.map((c,i)=><article className="caso" key={c.id}>

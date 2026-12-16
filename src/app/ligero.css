@@ -22,3 +22,14 @@
 }
 /* Nosotros: la tarjeta de la portada no debe tocar la sección de abajo */
 .nosotros-pagina .area-hero{padding-bottom:clamp(32px,5vw,64px)}
+/* Casos de éxito: mismas apariciones en cualquier celular y navegador (sin depender de animation-timeline) */
+.historias .caso,.historias .historia-categoria>span,.historias .historia-cabecera h2,.historias .historia-descripcion,.historias .historia-foto,.historias .historia-foto-pie,.historias .historia-cierre,.historias .casos-cta{animation-name:none!important;animation-timeline:auto!important}
+@media(prefers-reduced-motion:no-preference){
+ .x-oculto{opacity:0;will-change:opacity,translate}
+ .x-t-texto{translate:0 26px}
+ .x-t-caso{translate:0 60px}
+ .x-t-foto{translate:-34px 52px}
+ .historia:nth-of-type(even) .x-t-foto,.caso:nth-child(even) .x-t-foto{translate:34px 52px}
+ .x-t-panel{translate:0 44px}
+ html .historias .x-oculto.x-visto{opacity:1;translate:0 0;will-change:auto;transition:opacity .75s var(--curva-salida,cubic-bezier(.23,1,.32,1)),translate .8s var(--curva-salida,cubic-bezier(.23,1,.32,1))}
+}
