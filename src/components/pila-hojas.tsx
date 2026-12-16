@@ -1,15 +1,12 @@
 'use client';
 import {useEffect,useRef,type ReactNode} from 'react';
 
-const clamp01=(x:number)=>Math.max(0,Math.min(1,x));
-
 /**
- * Secciones que se cubren unas a otras (hojas apiladas) más tres detalles ligados al scroll:
- * - títulos que se encienden de gris a oscuro (--l),
- * - tarjetas que se enderezan al entrar (--g) y, solo con ratón, se inclinan hacia el puntero (--rx, --ry),
- * - fotos que entran desenfocadas y se aclaran una vez (data-visto).
+ * Hojas apiladas: cada sección se queda fija al llegar al final de su contenido y la siguiente sube y la tapa.
+ * Lo que se mueve con el scroll lo hace el navegador (sticky y animation-timeline en CSS), sin código por fotograma en JavaScript,
+ * para que no se pegue en iPhone. Aquí solo se hace lo que ocurre una vez o con el ratón:
+ * títulos que se encienden, tarjetas que se enderezan y fotos que se aclaran al entrar (data-visto), e inclinación hacia el puntero.
  * Mejora progresiva: sin JavaScript o con movimiento reducido todo se ve completo, una sección debajo de otra.
- * Solo se escriben variables CSS, transform y opacity; nada mueve el diseño.
  */
 export function PilaHojas({children}:{children:ReactNode}){
  const raiz=useRef<HTMLDivElement>(null);
@@ -20,62 +17,38 @@ export function PilaHojas({children}:{children:ReactNode}){
   const hojas=[...el.querySelectorAll<HTMLElement>(':scope > .hoja')];
   if(hojas.length<2)return;
   el.setAttribute('data-hojas','activas');
-  const titulos=[...el.querySelectorAll<HTMLElement>('.hoja h2')];
-  const tarjetas=[...el.querySelectorAll<HTMLElement>('.plan, .servicio')];
-  const fotos=[...el.querySelectorAll<HTMLElement>('.proyecto-imagen')];
+  // Lo que ya está a la vista al cargar no se anima: queda en su estado final sin transición.
+  el.setAttribute('data-arrancando','');
   const topes=()=>hojas.forEach(h=>h.style.setProperty('--tope',`${Math.min(0,innerHeight-h.offsetHeight)}px`));
-  let cuadro=0;const ultimo=new Map<HTMLElement,number>();const sobre=new Set<HTMLElement>();
-  const escribir=(h:HTMLElement,nombre:string,v:number,dec=3)=>{const k=h.dataset[`u${nombre}`];const s=v.toFixed(dec);if(k===s)return;h.dataset[`u${nombre}`]=s;h.style.setProperty(`--${nombre}`,s);};
-  const pintar=()=>{
-   cuadro=0;const H=innerHeight;
-   hojas.forEach((h,i)=>{
-    const sig=hojas[i+1];if(!sig)return;
-    // Solo cuenta cuando esta hoja ya está fija arriba y la siguiente empieza a subir sobre ella.
-    const c=clamp01(1-sig.getBoundingClientRect().top/H);
-    const v=h.getBoundingClientRect().bottom<=H+1?c:0;
-    if(Math.abs(v-(ultimo.get(h)??-1))<.004)return;
-    ultimo.set(h,v);
-    h.style.setProperty('--cubierta',v.toFixed(3));
-    if(v>0)h.setAttribute('data-cubierta','');else h.removeAttribute('data-cubierta');
-   });
-   titulos.forEach(t=>{const r=t.getBoundingClientRect();if(r.bottom<-50||r.top>H+50)return;escribir(t,'l',clamp01((H*.9-r.top)/(H*.4)));});
-   tarjetas.forEach(t=>{
-    const r=t.getBoundingClientRect();if(r.bottom<-50||r.top>H+300)return;
-    const g=clamp01((H*1.02-r.top)/(H*.5));escribir(t,'g',g);
-    // Mientras se endereza o hay puntero encima se usa transform; terminado, vuelve a none para no crear capas de más.
-    if(g<.999||sobre.has(t))t.setAttribute('data-giro','');else t.removeAttribute('data-giro');
-   });
-   fotos.forEach(f=>{if(f.hasAttribute('data-visto'))return;if(f.getBoundingClientRect().top<H*.88)f.setAttribute('data-visto','');});
-  };
-  const pedir=()=>{if(!cuadro)cuadro=requestAnimationFrame(pintar);};
-  const medir=()=>{topes();pedir();};
-  const ro=new ResizeObserver(medir);hojas.forEach(h=>ro.observe(h));
-  medir();
-  addEventListener('scroll',pedir,{passive:true});addEventListener('resize',medir);
+  const ro=new ResizeObserver(topes);hojas.forEach(h=>ro.observe(h));
+  topes();addEventListener('resize',topes);
+  const objetivos=[...el.querySelectorAll<HTMLElement>('.hoja h2, .plan, .servicio, .proyecto-imagen')];
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.setAttribute('data-visto','');io.unobserve(e.target);}}),{rootMargin:'0px 0px -12% 0px'});
+  objetivos.forEach(o=>io.observe(o));
+  const fin=requestAnimationFrame(()=>requestAnimationFrame(()=>el.removeAttribute('data-arrancando')));
   // Inclinación hacia el puntero: solo con ratón (no táctil). El transform lo escribe CSS a partir de --rx y --ry.
+  const activa=new Set<HTMLElement>();
+  const quitar=(o:HTMLElement)=>{o.style.setProperty('--rx','0deg');o.style.setProperty('--ry','0deg');o.removeAttribute('data-giro');activa.delete(o);};
   const mover=(e:PointerEvent)=>{
    if(e.pointerType!=='mouse')return;
    const t=(e.target as Element).closest<HTMLElement>('.plan, .servicio');
-   sobre.forEach(o=>{if(o!==t){o.style.setProperty('--rx','0deg');o.style.setProperty('--ry','0deg');sobre.delete(o);pedir();}});
+   activa.forEach(o=>{if(o!==t)quitar(o);});
    if(!t)return;
    const r=t.getBoundingClientRect();
-   const x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
-   t.style.setProperty('--ry',`${(x*7).toFixed(2)}deg`);t.style.setProperty('--rx',`${(-y*5).toFixed(2)}deg`);
-   if(!sobre.has(t)){sobre.add(t);t.setAttribute('data-giro','');}
+   t.style.setProperty('--ry',`${(((e.clientX-r.left)/r.width-.5)*7).toFixed(2)}deg`);
+   t.style.setProperty('--rx',`${(-((e.clientY-r.top)/r.height-.5)*5).toFixed(2)}deg`);
+   t.setAttribute('data-giro','');activa.add(t);
   };
-  const salir=()=>{sobre.forEach(o=>{o.style.setProperty('--rx','0deg');o.style.setProperty('--ry','0deg');});sobre.clear();pedir();};
-  const fino=matchMedia('(hover: hover) and (pointer: fine)').matches;
-  if(fino){el.addEventListener('pointermove',mover);el.addEventListener('pointerleave',salir);}
+  const salir=()=>[...activa].forEach(quitar);
+  if(matchMedia('(hover: hover) and (pointer: fine)').matches){el.addEventListener('pointermove',mover);el.addEventListener('pointerleave',salir);}
   const apagar=()=>{if(reducido.matches)el.removeAttribute('data-hojas');};
   reducido.addEventListener('change',apagar);
   return()=>{
-   ro.disconnect();removeEventListener('scroll',pedir);removeEventListener('resize',medir);reducido.removeEventListener('change',apagar);
+   cancelAnimationFrame(fin);ro.disconnect();io.disconnect();removeEventListener('resize',topes);reducido.removeEventListener('change',apagar);
    el.removeEventListener('pointermove',mover);el.removeEventListener('pointerleave',salir);
-   if(cuadro)cancelAnimationFrame(cuadro);el.removeAttribute('data-hojas');
-   hojas.forEach(h=>{h.style.removeProperty('--tope');h.style.removeProperty('--cubierta');h.removeAttribute('data-cubierta');});
-   titulos.forEach(t=>t.style.removeProperty('--l'));
-   tarjetas.forEach(t=>{t.style.removeProperty('--g');t.style.removeProperty('--rx');t.style.removeProperty('--ry');t.removeAttribute('data-giro');});
-   fotos.forEach(f=>f.removeAttribute('data-visto'));
+   el.removeAttribute('data-hojas');el.removeAttribute('data-arrancando');
+   hojas.forEach(h=>h.style.removeProperty('--tope'));
+   objetivos.forEach(o=>{o.removeAttribute('data-visto');o.removeAttribute('data-giro');o.style.removeProperty('--rx');o.style.removeProperty('--ry');});
   };
  },[]);
  return <div ref={raiz} className="pila-hojas">{children}</div>;

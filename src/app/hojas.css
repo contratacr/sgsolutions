@@ -8,19 +8,41 @@
 .hoja-oscura .proyecto{color:#1c3a52}
 .hoja-oscura .casos-enlace{padding-block:0 56px}
 @media(prefers-reduced-motion:no-preference){
+ /* Cubrir es solo position:sticky (lo resuelve el navegador al hacer scroll). Esquinas fijas, sin animar el radio. */
  [data-hojas=activas]>.hoja{position:sticky;top:var(--tope,0px)}
  [data-hojas=activas]>.hoja+.hoja{border-radius:34px 34px 0 0;box-shadow:0 -22px 60px #07121f33;margin-top:-1px}
- [data-hojas=activas]>.hoja::after{content:'';position:absolute;inset:0;background:#07121f;opacity:calc(var(--cubierta,0)*.55);pointer-events:none;border-radius:inherit;z-index:5}
- [data-hojas=activas]>.hoja[data-cubierta]{transform:scale(calc(1 - var(--cubierta,0)*.06));transform-origin:50% 100%;border-radius:calc(var(--cubierta,0)*34px) calc(var(--cubierta,0)*34px) 0 0;will-change:transform}
+ [data-hojas=activas]>.hoja::after{content:'';position:absolute;inset:0;background:#07121f;opacity:0;pointer-events:none;border-radius:inherit;z-index:5}
 }
+/* Oscurecer y encoger la hoja que queda debajo: lo anima el navegador con la posición de la hoja siguiente (compositor). Sin soporte, solo se cubre. */
+@supports(animation-timeline:view()){@media(prefers-reduced-motion:no-preference){
+ [data-hojas=activas]{timeline-scope:--h1,--h2,--h3,--h4}
+ [data-hojas=activas]>.hoja:nth-child(2){view-timeline:--h1 block}
+ [data-hojas=activas]>.hoja:nth-child(1){transform-origin:50% 100%;animation:hoja-atras linear both;animation-timeline:--h1;animation-range:entry 0% entry 100%}
+ [data-hojas=activas]>.hoja:nth-child(1)::after{animation:hoja-oscura linear both;animation-timeline:--h1;animation-range:entry 0% entry 100%}
+ [data-hojas=activas]>.hoja:nth-child(3){view-timeline:--h2 block}
+ [data-hojas=activas]>.hoja:nth-child(2){transform-origin:50% 100%;animation:hoja-atras linear both;animation-timeline:--h2;animation-range:entry 0% entry 100%}
+ [data-hojas=activas]>.hoja:nth-child(2)::after{animation:hoja-oscura linear both;animation-timeline:--h2;animation-range:entry 0% entry 100%}
+ [data-hojas=activas]>.hoja:nth-child(4){view-timeline:--h3 block}
+ [data-hojas=activas]>.hoja:nth-child(3){transform-origin:50% 100%;animation:hoja-atras linear both;animation-timeline:--h3;animation-range:entry 0% entry 100%}
+ [data-hojas=activas]>.hoja:nth-child(3)::after{animation:hoja-oscura linear both;animation-timeline:--h3;animation-range:entry 0% entry 100%}
+ [data-hojas=activas]>.hoja:nth-child(5){view-timeline:--h4 block}
+ [data-hojas=activas]>.hoja:nth-child(4){transform-origin:50% 100%;animation:hoja-atras linear both;animation-timeline:--h4;animation-range:entry 0% entry 100%}
+ [data-hojas=activas]>.hoja:nth-child(4)::after{animation:hoja-oscura linear both;animation-timeline:--h4;animation-range:entry 0% entry 100%}
+ @keyframes hoja-atras{to{transform:scale(.94)}}
+ @keyframes hoja-oscura{to{opacity:.55}}
+}}
 
-/* Segunda ronda: título que se enciende, tarjetas que se enderezan, foto que se aclara y brillo en PC. Todo sujeto a data-hojas (JavaScript activo y movimiento normal). */
+/* Cosas que ocurren una vez al entrar (data-visto): título que se enciende, tarjetas que se enderezan, foto que se aclara. */
 @media(prefers-reduced-motion:no-preference){
- [data-hojas=activas] .hoja h2{--apagado:#b7c4d0;background-image:linear-gradient(90deg,currentColor calc(var(--l,1)*112% - 12%),var(--apagado) calc(var(--l,1)*112%));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+ [data-hojas=activas] .hoja h2{--apagado:#b7c4d0;transition:color .9s ease}
  [data-hojas=activas] .hoja-oscura h2{--apagado:#3d566d}
- [data-hojas=activas] :is(.plan,.servicio)[data-giro]{transform:perspective(1100px) translateY(calc((1 - var(--g,1))*46px)) rotateX(calc((1 - var(--g,1))*13deg + var(--rx,0deg))) rotateY(var(--ry,0deg)) scale(calc(.95 + var(--g,1)*.05));transform-origin:50% 100%;transition:transform .18s ease-out}
+ [data-hojas=activas] .hoja h2:not([data-visto]){color:var(--apagado)}
+ [data-hojas=activas] :is(.plan,.servicio){transition:transform .9s cubic-bezier(.22,1,.36,1)}
+ [data-hojas=activas] :is(.plan,.servicio):not([data-visto]){transform:perspective(1100px) translateY(46px) rotateX(13deg) scale(.95);transform-origin:50% 100%}
+ [data-hojas=activas] :is(.plan,.servicio)[data-visto][data-giro]{transform:perspective(1100px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out}
  [data-hojas=activas] .proyecto-imagen img{transition:filter 1s cubic-bezier(.22,1,.36,1),transform 1.3s cubic-bezier(.22,1,.36,1)}
  [data-hojas=activas] .proyecto-imagen:not([data-visto]) img{filter:blur(10px);transform:scale(1.08)}
+ [data-arrancando] :is(.hoja h2,.plan,.servicio,.proyecto-imagen img){transition:none!important}
 }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
  .hoja .plan-destacado{overflow:hidden}
