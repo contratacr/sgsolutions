@@ -1,0 +1,15 @@
+/* Hojas apiladas (solo /empresas por ahora). Se activan desde JavaScript con data-hojas y solo con movimiento normal. */
+.hoja{position:relative;background:#fff}
+.hoja-suave{background:#eef3f8}
+.hoja-oscura{background:#091725;color:#fff}
+.hoja-oscura .proyectos{background:transparent}
+.hoja-oscura .proyectos h2,.hoja-oscura .proyectos .etiqueta+h2{color:#fff}
+.hoja-oscura .proyectos .etiqueta{color:#f08a5d}
+.hoja-oscura .proyecto{color:#1c3a52}
+.hoja-oscura .casos-enlace{padding-block:0 56px}
+@media(prefers-reduced-motion:no-preference){
+ [data-hojas=activas]>.hoja{position:sticky;top:var(--tope,0px)}
+ [data-hojas=activas]>.hoja+.hoja{border-radius:34px 34px 0 0;box-shadow:0 -22px 60px #07121f33;margin-top:-1px}
+ [data-hojas=activas]>.hoja::after{content:'';position:absolute;inset:0;background:#07121f;opacity:calc(var(--cubierta,0)*.55);pointer-events:none;border-radius:inherit;z-index:5}
+ [data-hojas=activas]>.hoja[data-cubierta]{transform:scale(calc(1 - var(--cubierta,0)*.06));transform-origin:50% 100%;border-radius:calc(var(--cubierta,0)*34px) calc(var(--cubierta,0)*34px) 0 0;will-change:transform}
+}

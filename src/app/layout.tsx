@@ -26,6 +26,7 @@ import './acabado.css';
 import './marcas.css';
 import './solicitud.css';
 import './movimiento-visual.css';
+import './hojas.css';
 import './estados.css';
 import './admin.css';
 import './navidad.css';
