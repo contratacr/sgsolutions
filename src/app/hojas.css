@@ -13,3 +13,17 @@
  [data-hojas=activas]>.hoja::after{content:'';position:absolute;inset:0;background:#07121f;opacity:calc(var(--cubierta,0)*.55);pointer-events:none;border-radius:inherit;z-index:5}
  [data-hojas=activas]>.hoja[data-cubierta]{transform:scale(calc(1 - var(--cubierta,0)*.06));transform-origin:50% 100%;border-radius:calc(var(--cubierta,0)*34px) calc(var(--cubierta,0)*34px) 0 0;will-change:transform}
 }
+
+/* Segunda ronda: título que se enciende, tarjetas que se enderezan, foto que se aclara y brillo en PC. Todo sujeto a data-hojas (JavaScript activo y movimiento normal). */
+@media(prefers-reduced-motion:no-preference){
+ [data-hojas=activas] .hoja h2{--apagado:#b7c4d0;background-image:linear-gradient(90deg,currentColor calc(var(--l,1)*112% - 12%),var(--apagado) calc(var(--l,1)*112%));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+ [data-hojas=activas] .hoja-oscura h2{--apagado:#3d566d}
+ [data-hojas=activas] :is(.plan,.servicio)[data-giro]{transform:perspective(1100px) translateY(calc((1 - var(--g,1))*46px)) rotateX(calc((1 - var(--g,1))*13deg + var(--rx,0deg))) rotateY(var(--ry,0deg)) scale(calc(.95 + var(--g,1)*.05));transform-origin:50% 100%;transition:transform .18s ease-out}
+ [data-hojas=activas] .proyecto-imagen img{transition:filter 1s cubic-bezier(.22,1,.36,1),transform 1.3s cubic-bezier(.22,1,.36,1)}
+ [data-hojas=activas] .proyecto-imagen:not([data-visto]) img{filter:blur(10px);transform:scale(1.08)}
+}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ .hoja .plan-destacado{overflow:hidden}
+ .hoja .plan-destacado::after{content:'';position:absolute;top:0;bottom:0;left:0;width:300%;pointer-events:none;background:linear-gradient(105deg,transparent 38%,#ffffff2e 48%,#ffffff0d 54%,transparent 62%);transform:translateX(-80%);animation:brillo-plan 7s ease-in-out 2.8s infinite}
+ @keyframes brillo-plan{0%{transform:translateX(-80%)}32%,100%{transform:translateX(13%)}}
+}
