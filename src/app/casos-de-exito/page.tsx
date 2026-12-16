@@ -1,4 +1,5 @@
 import {contactoSitio} from '@/lib/contacto-sitio-servidor';
+import {Palabras} from '@/components/palabras';
 import {GaleriaCaso} from '@/components/galeria-caso';
 import './casos.css';
 import {leerContenidoRapido} from '@/lib/contenido-servidor';
@@ -17,7 +18,7 @@ export default async function Casos(){
  const idioma=await getLocale();
  const casos=(await leerContenidoRapido()).casos.filter(c=>c.publicado);
  return <main id="contenido" className="casos-pagina historias">
-  <header className="contenedor casos-intro"><p className="etiqueta">{t('etiqueta')}</p><h1>{t('titulo')}</h1><p>{t('descripcion')}</p></header>
+  <header className="contenedor casos-intro"><p className="etiqueta">{t('etiqueta')}</p><h1><Palabras texto={t('titulo')}/></h1><p>{t('descripcion')}</p></header>
   <section className="contenedor casos-lista" aria-label={t('galeria')}>
    {casos.map((c,i)=><article className="caso" key={c.id}>
     <div className="historia-cabecera"><div><p className="historia-categoria"><span>{String(i+1).padStart(2,'0')}</span>{traducir(c.categoria,idioma)}</p><h2>{c.cliente}</h2><h3>{traducir(c.titulo,idioma)}</h3></div><p className="historia-descripcion">{traducir(c.descripcion,idioma)}</p></div>

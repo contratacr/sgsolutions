@@ -35,6 +35,7 @@ import './admin.css';
 import './navidad.css';
 import './revision-visual.css';
 import './toque.css';
+import './ligero.css';
 // Keep administrative chrome and route styles in the initial blocking stylesheet.
 import '@/components/navegacion-panel.css';
 import '@/components/proteger-cambios-panel.css';
