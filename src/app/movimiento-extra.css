@@ -1,0 +1,49 @@
+/* Casos de éxito y Nosotros: efectos propios, todos resueltos por el navegador
+   (animaciones ligadas al scroll con view(), sin JavaScript por fotograma).
+   Si el navegador no las soporta, todo queda visible tal cual. */
+@media(prefers-reduced-motion:no-preference){
+ @keyframes x-subir{from{opacity:0;transform:translateY(64px) scale(.965)}}
+ @keyframes x-subir-plano{from{opacity:0;transform:translateY(64px)}}
+ @keyframes x-izq{from{opacity:0;transform:translateX(-36px)}}
+ @keyframes x-der{from{opacity:0;transform:translateX(36px)}}
+ @keyframes x-pop{from{opacity:0;scale:.35;rotate:-18deg}}
+ @keyframes x-foto{from{clip-path:inset(100% 0 0 0 round 13px)}to{clip-path:inset(0 0 0 0 round 13px)}}
+ @keyframes x-pie{from{transform:translateY(105%)}}
+ @keyframes x-marco{from{clip-path:inset(0 7% round 20px);opacity:.4}to{clip-path:inset(0 0 round 20px);opacity:1}}
+ @keyframes x-linea{from{scale:0 1}}
+ @keyframes x-carta-a{from{opacity:0;translate:0 56px;rotate:-2.5deg}}
+ @keyframes x-carta-b{from{opacity:0;translate:0 56px;rotate:2.5deg}}
+ @keyframes x-recorrido{from{translate:0 -5%}to{translate:0 5%}}
+ @keyframes x-panel{from{opacity:.3;transform:scale(.93);clip-path:inset(0 5% round 26px)}to{clip-path:inset(0 round 26px)}}
+ /* Entradas al abrir la página (una sola vez). */
+ .historias .casos-intro{animation:x-marco 1.1s cubic-bezier(.22,1,.36,1) backwards}
+ .historias .casos-intro h1{animation:mov-subir-texto .9s cubic-bezier(.35,0,0,1) .1s backwards}
+ .historias .casos-intro>p:last-child{animation:mov-subir .9s cubic-bezier(.35,0,0,1) .25s backwards}
+ .nosotros-pagina .area-descripcion{animation:mov-subir .9s cubic-bezier(.35,0,0,1) .14s backwards}
+ .nosotros-pagina .area-acciones>*{animation:x-pop .7s cubic-bezier(.22,1,.36,1) backwards}
+ .nosotros-pagina .area-acciones>*:nth-child(1){animation-delay:.3s}
+ .nosotros-pagina .area-acciones>*:nth-child(2){animation-delay:.42s}
+ .nosotros-pagina .area-foto figcaption{animation:x-pie .9s cubic-bezier(.22,1,.36,1) .8s backwards}
+}
+@supports(animation-timeline:view()){@media(prefers-reduced-motion:no-preference){
+ /* Casos de éxito: cada ficha sube; sus fotos se abren de abajo hacia arriba, una tras otra, y respiran con el scroll. */
+ .historias .caso{animation:x-subir-plano linear both;animation-timeline:view();animation-range:entry 0% entry 50%}
+ .historias .historia-categoria>span{animation:x-pop linear both;animation-timeline:view();animation-range:entry 20% entry 70%}
+ .historias .historia-cabecera h2{animation:x-izq linear both;animation-timeline:view();animation-range:entry 15% entry 75%}
+ .historias .historia-descripcion{animation:x-der linear both;animation-timeline:view();animation-range:entry 25% entry 85%}
+ .historias .historia-foto{animation:x-foto linear both;animation-timeline:view();animation-range:entry 5% entry 60%}
+ .historias .historia-foto:nth-child(2){animation-range:entry 15% entry 70%}
+ .historias .historia-foto:nth-child(3){animation-range:entry 25% entry 80%}
+ .historias .historia-foto img{scale:1.14;animation:x-recorrido linear both;animation-timeline:view();animation-range:cover 0% cover 100%}
+ .historias .historia-foto-pie{animation:x-pie linear both;animation-timeline:view();animation-range:entry 45% entry 100%}
+ .historias .historia-cierre{animation:x-subir linear both;animation-timeline:view();animation-range:entry 0% entry 100%}
+ .historias .casos-cta{animation:x-panel linear both;animation-timeline:view();animation-range:entry 0% entry 90%}
+ /* Nosotros: la foto de cabecera se desplaza al bajar; las tres tarjetas entran inclinadas en sentidos alternos y se unen con una línea que se dibuja. */
+ .nosotros-pagina .area-foto img{animation:mov-asentar 1.8s cubic-bezier(.22,1,.36,1) backwards,x-recorrido linear both;animation-timeline:auto,view();animation-range:normal,cover 0% cover 100%}
+ .nosotros-pagina .nosotros-principios article{animation:x-carta-a linear both;animation-timeline:view();animation-range:entry 0% entry 75%}
+ .nosotros-pagina .nosotros-principios article:nth-child(2){animation-name:x-carta-b;animation-range:entry 8% entry 83%}
+ .nosotros-pagina .nosotros-principios article:nth-child(3){animation-range:entry 16% entry 91%}
+ .nosotros-pagina .nosotros-principios article>span{animation:x-pop linear both;animation-timeline:view();animation-range:entry 35% entry 100%}
+ .nosotros-pagina .nosotros-principios article:not(:last-child)::after{transform-origin:left center;animation:x-linea linear both;animation-timeline:view();animation-range:entry 55% entry 100%}
+ .nosotros-pagina .contacto-grid{animation:x-panel linear both;animation-timeline:view();animation-range:entry 0% entry 80%}
+}}
