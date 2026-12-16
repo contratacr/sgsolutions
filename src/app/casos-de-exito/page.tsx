@@ -1,7 +1,7 @@
 import {contactoSitio} from '@/lib/contacto-sitio-servidor';
 import {GaleriaCaso} from '@/components/galeria-caso';
 import './casos.css';
-import {leerContenido} from '@/lib/contenido-servidor';
+import {leerContenidoRapido} from '@/lib/contenido-servidor';
 import {traducir} from '@/lib/catalogo-modelo';
 import {getLocale,getTranslations} from 'next-intl/server';
 import {IconoWhatsApp} from '@/components/icono-whatsapp';
@@ -15,7 +15,7 @@ export default async function Casos(){
  const t=await getTranslations('Casos');
  const n=await getTranslations('Navegacion');
  const idioma=await getLocale();
- const casos=(await leerContenido()).casos.filter(c=>c.publicado);
+ const casos=(await leerContenidoRapido()).casos.filter(c=>c.publicado);
  return <main id="contenido" className="casos-pagina historias">
   <header className="contenedor casos-intro"><p className="etiqueta">{t('etiqueta')}</p><h1>{t('titulo')}</h1><p>{t('descripcion')}</p></header>
   <section className="contenedor casos-lista" aria-label={t('galeria')}>

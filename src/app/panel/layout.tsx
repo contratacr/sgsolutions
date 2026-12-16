@@ -9,6 +9,7 @@ import {redirect} from 'next/navigation';
 import {Suspense} from 'react';
 import {useTranslations} from 'next-intl';
 import {EsqueletoPanel} from '@/components/esqueletos';
+import {TextosCompletos} from '@/components/textos-completos';
 async function correoAdministrador(){
  try{
   const local=await sesionLocal();if(local)return local.correo;
@@ -26,5 +27,5 @@ async function GuardiaPanel({children}:{children:React.ReactNode}){
  return <ProtegerCambiosPanel><div className="panel-diseno panel-renovado"><NavegacionPanel cuenta={<CuentaPanelAdmin correo={await correoAdministrador()}/>}/>{children}</div></ProtegerCambiosPanel>;
 }
 export default function DisenoPanel({children}:{children:React.ReactNode}){
- return <Suspense fallback={<CargandoPanel/>}><GuardiaPanel>{children}</GuardiaPanel></Suspense>;
+ return <TextosCompletos><Suspense fallback={<CargandoPanel/>}><GuardiaPanel>{children}</GuardiaPanel></Suspense></TextosCompletos>;
 }

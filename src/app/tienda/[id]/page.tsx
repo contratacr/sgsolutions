@@ -3,7 +3,7 @@ import {buscarProductoPorRuta,rutaProducto} from "@/lib/rutas-productos";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import {headers} from 'next/headers';
-import { leerCatalogoPublico } from "@/lib/catalogo-servidor";
+import { leerCatalogoRapido } from "@/lib/catalogo-servidor";
 import { traducir } from "@/lib/catalogo-modelo";
 import {RecomendacionesTienda} from '@/components/recomendaciones-tienda';
 import {recomendaciones} from '@/lib/recomendaciones';
@@ -11,7 +11,7 @@ import { FichaProducto } from "@/components/ficha-producto";
 type Props = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Props) {
   const { id } = await params;
-  const c = catalogoTienda(await leerCatalogoPublico());
+  const c = catalogoTienda(await leerCatalogoRapido());
   const p = buscarProductoPorRuta(c.productos,id);
   if (!p) return {};
   const l = await getLocale();
@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: Props) {
 }
 export default async function Producto({ params }: Props) {
   const { id } = await params;
-  const c = catalogoTienda(await leerCatalogoPublico());
+  const c = catalogoTienda(await leerCatalogoRapido());
   const p = buscarProductoPorRuta(c.productos,id);
   if (!p) notFound();
   if(p.slug && id!==p.slug)permanentRedirect(rutaProducto(p));

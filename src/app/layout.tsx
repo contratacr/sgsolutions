@@ -5,19 +5,21 @@ import {permisoConteo} from '@/lib/permiso-conteo';
 import {AvisoFavoritos} from '@/components/aviso-favoritos';
 import {SesionCuentaProvider} from '@/components/sesion-cuenta';
 import {ConfiguracionSitio} from '@/components/configuracion-sitio';
-import {leerContenido} from '@/lib/contenido-servidor';
+import {leerContenidoRapido} from '@/lib/contenido-servidor';
 import {cookies} from 'next/headers';
 import {crearClienteCuenta} from '@/lib/supabase/cuenta';
 import {Medicion} from '@/components/medicion';
 import type { Metadata, Viewport } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
+import {getMessages} from 'next-intl/server';
+import espaciosPublicos from '@/i18n/espacios-publicos.json';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Cabecera } from '@/components/cabecera';
 import { Pie } from '@/components/pie';
 import {FocoInteraccion} from '@/components/foco-interaccion';
 import {DatosCatalogo} from '@/components/datos-catalogo';
 import {resumenCatalogo,consultarCatalogo} from '@/lib/catalogo-consulta';
-import {leerCatalogoPublico} from '@/lib/catalogo-servidor';
+import {leerCatalogoRapido} from '@/lib/catalogo-servidor';
 import './globals.css';
 import './refinamiento.css';
 import './entrada.css';
@@ -57,7 +59,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function DisenoRaiz({children}: {children: React.ReactNode}) {
   const t = await getTranslations('Navegacion');
   const idioma = await getLocale();
-  const [catalogo,contenido] = await Promise.all([leerCatalogoPublico(),leerContenido()]);
+  const [catalogo,contenido,todosLosTextos] = await Promise.all([leerCatalogoRapido(),leerContenidoRapido(),getMessages()]);
+  const textosPublicos=Object.fromEntries(espaciosPublicos.filter(k=>k in todosLosTextos).map(k=>[k,(todosLosTextos as Record<string,unknown>)[k]]));
   let sesionIniciada=false;
   let nombreCuenta="";let administradorCuenta=false;let cuentaExcluida=false;let navegadorAdministrador=await navegadorAdministrativoGuardado();
   if((await cookies()).getAll().some(c=>/^sb-.*-auth-token(?:\.\d+)?$/.test(c.name))){
@@ -65,5 +68,5 @@ export default async function DisenoRaiz({children}: {children: React.ReactNode}
   }
   const vistaMovilLocal=process.env.NODE_ENV==='development'&&process.env.SG_ENTORNO==='local'&&process.env.SG_MOBILE_PREVIEW==='1';
   const excluirMedicion=navegadorAdministrador||vistaMovilLocal||cuentaExcluida||administradorCuenta||Boolean(await (await import('@/lib/admin-local')).sesionLocal());
-  return <html lang={idioma}><body data-administracion-medicion={navegadorAdministrador?'1':undefined} data-excluir-medicion={excluirMedicion?'1':undefined} data-permiso-conteo={permisoConteo(excluirMedicion)}><Script src="/panel-history.js" strategy="beforeInteractive"/>{vistaMovilLocal&&<Script src="/sg-native-bridge.js" strategy="afterInteractive"/>}{process.env.NODE_ENV==='development'&&process.env.SG_ENTORNO==='local'&&process.env.SG_QA_LOCAL==='1'&&<aside className="aviso-qa-local" role="status">{t('entornoPruebas')}</aside>}<FocoInteraccion/><RevelarScroll/><NextIntlClientProvider><SesionCuentaProvider iniciada={sesionIniciada}><ConfiguracionSitio contacto={contenido.contacto} imagenes={contenido.imagenes}><LimpiezaCompra/><ValidacionNativa/><DatosCatalogo datos={{...resumenCatalogo(catalogo),productos:consultarCatalogo(catalogo,new URLSearchParams()).productos}}><a className="saltar" href="#contenido">{t('saltar')}</a><Cabecera sesionIniciada={sesionIniciada} nombreCuenta={nombreCuenta} administrador={administradorCuenta}/>{children}<Pie/><AvisoFavoritos/><Medicion/><NieveNavidena/></DatosCatalogo></ConfiguracionSitio></SesionCuentaProvider></NextIntlClientProvider></body></html>;
+  return <html lang={idioma}><body data-administracion-medicion={navegadorAdministrador?'1':undefined} data-excluir-medicion={excluirMedicion?'1':undefined} data-permiso-conteo={permisoConteo(excluirMedicion)}><Script src="/panel-history.js" strategy="beforeInteractive"/>{vistaMovilLocal&&<Script src="/sg-native-bridge.js" strategy="afterInteractive"/>}{process.env.NODE_ENV==='development'&&process.env.SG_ENTORNO==='local'&&process.env.SG_QA_LOCAL==='1'&&<aside className="aviso-qa-local" role="status">{t('entornoPruebas')}</aside>}<FocoInteraccion/><RevelarScroll/><NextIntlClientProvider messages={textosPublicos}><SesionCuentaProvider iniciada={sesionIniciada}><ConfiguracionSitio contacto={contenido.contacto} imagenes={contenido.imagenes}><LimpiezaCompra/><ValidacionNativa/><DatosCatalogo datos={{...resumenCatalogo(catalogo),productos:consultarCatalogo(catalogo,new URLSearchParams()).productos}}><a className="saltar" href="#contenido">{t('saltar')}</a><Cabecera sesionIniciada={sesionIniciada} nombreCuenta={nombreCuenta} administrador={administradorCuenta}/>{children}<Pie/><AvisoFavoritos/><Medicion/><NieveNavidena/></DatosCatalogo></ConfiguracionSitio></SesionCuentaProvider></NextIntlClientProvider></body></html>;
 }

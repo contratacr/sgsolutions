@@ -1,7 +1,7 @@
 import {getLocale,getTranslations} from 'next-intl/server';
 import {popularidadCatalogo} from '@/lib/popularidad-catalogo';
 import {Catalogo} from '@/components/catalogo';
-import {leerCatalogoPublico} from '@/lib/catalogo-servidor';
+import {leerCatalogoRapido} from '@/lib/catalogo-servidor';
 import {consultarCatalogo} from '@/lib/catalogo-consulta';
 import {leerUrlTienda,parametrosApiTienda,parametrosUrlTienda} from '@/lib/url-tienda';
 
@@ -20,7 +20,7 @@ export async function generateMetadata({searchParams}:Consulta){
 }
 export default async function Soluciones({searchParams}:Consulta){
  const estado=leerUrlTienda(parametros(await searchParams));
- const idioma=await getLocale(),catalogo=await leerCatalogoPublico();
+ const idioma=await getLocale(),catalogo=await leerCatalogoRapido();
  const inicial=consultarCatalogo(catalogo,parametrosApiTienda(estado,idioma),estado.orden==='recomendados'?await popularidadCatalogo():{});
  // The server and client start from the same selection, including the valid page.
  const estadoInicial={...estado,pagina:inicial.pagina};

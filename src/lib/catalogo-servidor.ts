@@ -4,6 +4,7 @@ import {completarSoftwarePublico} from './incorporar-software';
 import {incorporarEmpresariales} from './incorporar-empresariales';
 import {completarExistencias} from './existencias-catalogo';
 import {cache} from 'react';
+import {conTtl} from './cache-ttl';
 import {migrarCatalogoManual,catalogoPublicoManual} from './catalogo-manual';
 import inicial from './catalogo-inicial.json';
 import {esquemaCatalogo,publicarCatalogo,actualizarOfertasPublicas,type CatalogoAdmin,type CatalogoPublico} from './catalogo-modelo';
@@ -27,6 +28,9 @@ const leerCatalogoCompleto=cache(async():Promise<CatalogoPublico>=>{
 });
 
 export const leerCatalogoPublico=cache(async()=>{const c=aplicarMinimosVenta(await leerCatalogoCompleto());return {...c,productos:c.productos.filter(p=>!(p.origen==='manual'&&p.stockDisponible===0))};});
+
+/** Para pintar páginas: reutiliza la lectura entre solicitudes durante 30 s. Compra, asesoría y panel usan leerCatalogoPublico (siempre fresco). */
+export const leerCatalogoRapido=cache(async()=>process.env.SG_ENTORNO==='local'?leerCatalogoPublico():conTtl('catalogo-publico',30_000,leerCatalogoPublico));
 
 // Only for authenticated administrators preparing an assisted order.
 export async function leerProductosAsesoria(){
