@@ -5,6 +5,7 @@ import {incorporarEmpresariales} from './incorporar-empresariales';
 import {completarExistencias} from './existencias-catalogo';
 import {cache} from 'react';
 import {conTtl} from './cache-ttl';
+import {crearClienteAnonimo} from './supabase/anonimo';
 import {migrarCatalogoManual,catalogoPublicoManual} from './catalogo-manual';
 import inicial from './catalogo-inicial.json';
 import {esquemaCatalogo,publicarCatalogo,actualizarOfertasPublicas,type CatalogoAdmin,type CatalogoPublico} from './catalogo-modelo';
@@ -14,23 +15,37 @@ let inicialValidado:CatalogoAdmin|undefined;
 export function obtenerCatalogoInicial(){
  return inicialValidado??=incorporarEmpresariales(migrarCatalogoManual(esquemaCatalogo.parse(inicial)));
 }
+async function armarCatalogo(contenido:Parameters<typeof catalogoPublicoManual>[0]|null|undefined):Promise<CatalogoPublico>{
+  const c=actualizarOfertasPublicas(completarSoftwarePublico(contenido?await completarExistencias(catalogoPublicoManual(contenido)):publicarCatalogo(obtenerCatalogoInicial()),obtenerCatalogoInicial()));
+  if(c.versionEmpresarial===1)return c;
+  const empresas=publicarCatalogo(obtenerCatalogoInicial()).productos.filter(p=>p.coleccion==='empresas');
+  const ids=new Set(c.productos.map(p=>p.id));
+  return {...c,productos:[...c.productos,...empresas.filter(p=>!ids.has(p.id))]};
+}
+
 const leerCatalogoCompleto=cache(async():Promise<CatalogoPublico>=>{
   const local=await leerLocal('catalogo');if(local)return publicarCatalogo(incorporarEmpresariales(migrarCatalogoManual(esquemaCatalogo.parse(local.contenido))));
   const cliente=await crearClienteServidor();
   if(!cliente) return publicarCatalogo(obtenerCatalogoInicial());
   const {data,error}=await cliente.from('catalogo_publico').select('contenido').eq('id',1).maybeSingle();
   if(error) console.error('CATALOGO_LECTURA_NO_DISPONIBLE',error.code);
-  const c=actualizarOfertasPublicas(completarSoftwarePublico(data?.contenido?await completarExistencias(catalogoPublicoManual(data.contenido)):publicarCatalogo(obtenerCatalogoInicial()),obtenerCatalogoInicial()));
-  if(c.versionEmpresarial===1)return c;
-  const empresas=publicarCatalogo(obtenerCatalogoInicial()).productos.filter(p=>p.coleccion==='empresas');
-  const ids=new Set(c.productos.map(p=>p.id));
-  return {...c,productos:[...c.productos,...empresas.filter(p=>!ids.has(p.id))]};
+  return armarCatalogo(data?.contenido);
 });
 
-export const leerCatalogoPublico=cache(async()=>{const c=aplicarMinimosVenta(await leerCatalogoCompleto());return {...c,productos:c.productos.filter(p=>!(p.origen==='manual'&&p.stockDisponible===0))};});
+function paraLaVenta(completo:CatalogoPublico){const c=aplicarMinimosVenta(completo);return {...c,productos:c.productos.filter(p=>!(p.origen==='manual'&&p.stockDisponible===0))};}
+export const leerCatalogoPublico=cache(async()=>paraLaVenta(await leerCatalogoCompleto()));
+
+// La lectura compartida no usa las cookies del visitante y falla en voz alta: así nunca se guarda el respaldo para los demás.
+async function leerCatalogoCompartido(){
+ const cliente=crearClienteAnonimo();
+ if(!cliente)return paraLaVenta(publicarCatalogo(obtenerCatalogoInicial()));
+ const {data,error}=await cliente.from('catalogo_publico').select('contenido').eq('id',1).maybeSingle();
+ if(error||!data?.contenido)throw new Error('CATALOGO_NO_DISPONIBLE');
+ return paraLaVenta(await armarCatalogo(data.contenido));
+}
 
 /** Para pintar páginas: reutiliza la lectura entre solicitudes durante 30 s. Compra, asesoría y panel usan leerCatalogoPublico (siempre fresco). */
-export const leerCatalogoRapido=cache(async()=>process.env.SG_ENTORNO==='local'?leerCatalogoPublico():conTtl('catalogo-publico',30_000,leerCatalogoPublico));
+export const leerCatalogoRapido=cache(async()=>process.env.SG_ENTORNO==='local'?leerCatalogoPublico():conTtl('catalogo-publico',30_000,leerCatalogoCompartido).catch(()=>paraLaVenta(publicarCatalogo(obtenerCatalogoInicial()))));
 
 // Only for authenticated administrators preparing an assisted order.
 export async function leerProductosAsesoria(){
