@@ -44,7 +44,7 @@ export function RevelarScroll(){
    }
    if(vistos.has(el))return;
    vistos.add(el);
-   if(el.closest('form, dialog, [role="dialog"], .shop-producto') || el.parentElement?.closest(bloques))return;
+   if(el.closest('form, dialog, [role="dialog"], .shop-producto, .nosotros-principios') || el.parentElement?.closest(bloques))return;
    // Above-the-fold content is already part of the initial composition. It
    // should never flash or slide just because JavaScript finished loading.
    if(el.getBoundingClientRect().top<innerHeight*.78 || preferencia.matches)return;

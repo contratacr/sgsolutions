@@ -38,12 +38,6 @@
  .historias .historia-foto-pie{animation:x-pie linear both;animation-timeline:view();animation-range:entry 45% entry 100%}
  .historias .historia-cierre{animation:x-subir linear both;animation-timeline:view();animation-range:entry 0% entry 100%}
  .historias .casos-cta{animation:x-panel linear both;animation-timeline:view();animation-range:entry 0% entry 90%}
- /* Nosotros: la foto de cabecera se desplaza al bajar; las tres tarjetas entran inclinadas en sentidos alternos y se unen con una línea que se dibuja. */
+ /* Nosotros: la foto de cabecera se desplaza al bajar; las tarjetas aparecen una sola vez (ver ligero.css). */
  .nosotros-pagina .area-foto img{animation:mov-asentar 1.8s cubic-bezier(.22,1,.36,1) backwards,x-recorrido linear both;animation-timeline:auto,view();animation-range:normal,cover 0% cover 100%}
- .nosotros-pagina .nosotros-principios article{animation:x-carta-a linear both;animation-timeline:view();animation-range:entry 0% entry 75%}
- .nosotros-pagina .nosotros-principios article:nth-child(2){animation-name:x-carta-b;animation-range:entry 8% entry 83%}
- .nosotros-pagina .nosotros-principios article:nth-child(3){animation-range:entry 16% entry 91%}
- .nosotros-pagina .nosotros-principios article>span{animation:x-pop linear both;animation-timeline:view();animation-range:entry 35% entry 100%}
- .nosotros-pagina .nosotros-principios article:not(:last-child)::after{transform-origin:left center;animation:x-linea linear both;animation-timeline:view();animation-range:entry 55% entry 100%}
- .nosotros-pagina .contacto-grid{animation:x-panel linear both;animation-timeline:view();animation-range:entry 0% entry 80%}
 }}

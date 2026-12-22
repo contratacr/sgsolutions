@@ -1,9 +1,10 @@
 'use client';
 import {useEffect} from 'react';
 
-/** Apariciones de Casos de éxito para cualquier celular y navegador: IntersectionObserver + transiciones CSS (transform y opacity).
+/** Apariciones de Casos de éxito y Nosotros: cada bloque aparece una vez y se queda, aunque se vuelva a subir.
+ *  Para cualquier celular y navegador: IntersectionObserver + transiciones CSS (transform y opacity).
  *  Si el observador no responde, todo se muestra. Sin movimiento reducido solicitado por el sistema. */
-const SELECTOR='.historias .caso, .historia-categoria>span, .historia-cabecera h2, .historia-descripcion, .historia-foto, .historia-foto-pie, .historia-cierre, .casos-cta';
+const SELECTOR='.historias .caso, .historia-categoria>span, .historia-cabecera h2, .historia-descripcion, .historia-foto, .historia-foto-pie, .historia-cierre, .casos-cta, .nosotros-principios article, .nosotros-pagina .contacto-grid';
 export function RevelarCasos(){
  useEffect(()=>{
   if(!('IntersectionObserver' in window))return;
@@ -22,7 +23,7 @@ export function RevelarCasos(){
   },{threshold:.06,rootMargin:'0px 0px -8% 0px'});
   bajos.forEach(n=>{
    n.classList.add('x-oculto');
-   n.classList.add(n.matches('.historia-foto')?'x-t-foto':n.matches('.caso')?'x-t-caso':n.matches('.historia-cierre, .casos-cta')?'x-t-panel':'x-t-texto');
+   n.classList.add(n.matches('.historia-foto')?'x-t-foto':n.matches('.caso, .nosotros-principios article')?'x-t-caso':n.matches('.historia-cierre, .casos-cta, .contacto-grid')?'x-t-panel':'x-t-texto');
    obs.observe(n);
   });
   const seguro=setTimeout(()=>{if(!respondio)bajos.forEach(n=>n.classList.add('x-visto'));},1200);
