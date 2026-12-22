@@ -593,5 +593,5 @@
 .shop-filtros-campos:disabled :is(button,input):not([disabled]),.shop-abrir-filtros:disabled,.shop-filtros-activos button:disabled{opacity:1;cursor:default}
 
 /* Los nombres y códigos se muestran completos; las filas de la cuadrícula ya igualan el alto de las tarjetas. */
-.tienda-compacta .shop-producto h3,.tienda-compacta .shop-codigo,.tienda-compacta .recomendaciones-grid .shop-producto h3{height:auto;max-height:none;overflow:visible;display:block}
+.tienda-compacta .shop-producto h3,.tienda-compacta .shop-codigo,.recomendaciones .recomendaciones-grid .shop-producto h3{height:auto;max-height:none;overflow:visible;display:block}
 .tienda-compacta .shop-precio{margin-top:auto}

@@ -8,7 +8,7 @@ for(const idioma of ['es','en'])test(`cuenta y panel comparten sesión de produc
  await sesion(context,idioma);await page.goto('/cuenta');
  const menu=page.locator('.cuenta-menu-secciones');await expect(menu.locator(':scope>a')).toHaveCount(5);
  const admin=menu.locator('a.cuenta-admin-enlace');await expect(admin).toHaveAttribute('href','/panel');
- const salir=menu.locator('.cuenta-salir');await expect(salir).toBeVisible();
+ const salir=menu.locator('.cuenta-salir').filter({visible:true});await expect(salir).toHaveCount(1);await expect(salir).toBeVisible();
  const filas=await menu.locator(':scope>a:not([aria-current=page]),:scope>form>button').evaluateAll(es=>es.map(e=>{const s=getComputedStyle(e);return {peso:s.fontWeight,tamano:s.fontSize,color:s.color,izquierda:e.getBoundingClientRect().left};}));
  for(const f of filas)expect(f).toEqual(filas[0]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -16,7 +16,7 @@ for(const idioma of ['es','en'])test(`cuenta y panel comparten sesión de produc
  await admin.click();await expect(page).toHaveURL(/\/panel$/);await expect(page.locator('.panel-modulos').first()).toBeVisible();
  await page.goto('/admin');await expect(page).toHaveURL(/\/panel$/);
  await expect(page.locator('html')).toHaveAttribute('lang',idioma);
- await page.goto('/cuenta');await page.locator('.cuenta-menu-secciones .cuenta-salir').click();
+ await page.goto('/cuenta');await page.locator('.cuenta-menu-secciones .cuenta-salir').filter({visible:true}).click();
  await expect(page.locator('.cuenta-menu-secciones')).toHaveCount(0);
  await page.goto('/panel');await expect(page).toHaveURL(/\/admin$/);
 });

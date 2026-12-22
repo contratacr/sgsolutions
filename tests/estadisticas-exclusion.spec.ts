@@ -5,8 +5,8 @@ for(const idioma of ['es','en'])test(`administrador en Mi cuenta y cierre real d
  await request.post('http://127.0.0.1:3173/__test/perfil',{data:{rol:'administrador',activo:true}});await sesion(context);await context.addCookies([{name:'sg-idioma',value:idioma,domain:'127.0.0.1',path:'/'}]);
  const total=async()=>(await (await request.get('http://127.0.0.1:3173/__test/eventos')).json()).eventos;
  const enviados:string[]=[];page.on('request',r=>{if(r.url().includes('/api/estadisticas'))enviados.push(r.url());});
- const antes=await total();await page.goto('/cuenta');await expect(page.locator('.cuenta-salir')).toBeVisible();await expect.poll(()=>page.evaluate(()=>localStorage.getItem('sg-excluir-medicion'))).toBe('1');
- await page.locator('.cuenta-salir').click();await expect(page.locator('.cuenta-acceso')).toBeVisible();expect((await context.cookies()).some(c=>/^sb-.*auth-token/.test(c.name))).toBe(false);
+ const antes=await total();await page.goto('/cuenta');await expect(page.locator('.cuenta-salir').filter({visible:true})).toHaveCount(1);await expect.poll(()=>page.evaluate(()=>localStorage.getItem('sg-excluir-medicion'))).toBe('1');
+ await page.locator('.cuenta-salir').filter({visible:true}).click();await expect(page.locator('.cuenta-acceso')).toBeVisible();expect((await context.cookies()).some(c=>/^sb-.*auth-token/.test(c.name))).toBe(false);
  expect((await context.cookies()).find(c=>c.name==='sg-excluir-medicion')?.value).toBe('1');
  await page.evaluate(()=>localStorage.removeItem('sg-excluir-medicion'));
  for(const ruta of ['/nosotros','/tienda','/privacidad']){await page.goto(ruta);await expect(page.locator('body')).toHaveAttribute('data-excluir-medicion','1');await expect(page.locator('.medicion-aviso')).toHaveCount(0);await expect.poll(()=>page.evaluate(()=>localStorage.getItem('sg-excluir-medicion'))).toBe('1');await page.evaluate(()=>window.dispatchEvent(new Event('focus')));expect(await total()).toBe(antes);}
