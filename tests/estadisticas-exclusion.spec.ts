@@ -17,9 +17,10 @@ test('cierre directo en servidor conserva la exclusión sin marcación JavaScrip
  await request.post('http://127.0.0.1:3173/__test/perfil',{data:{rol:'administrador',activo:true}});
  const sinJs=await browser.newContext({javaScriptEnabled:false});await sesion(sinJs);const pagina=await sinJs.newPage();await pagina.goto(baseURL+'/cuenta');
  const campos=await pagina.locator('.cuenta-salir').evaluate(e=>Object.fromEntries(Array.from(e.closest('form')!.querySelectorAll('input')).map(i=>[i.name,i.value])));
- const salida=await sinJs.request.post(baseURL+'/cuenta',{headers:{Origin:baseURL!},multipart:campos,maxRedirects:0});expect(salida.status()).toBe(303);await pagina.goto(baseURL+'/cuenta');await expect(pagina.locator('.cuenta-acceso')).toBeVisible();
+ const salida=await sinJs.request.post(baseURL+'/cuenta',{headers:{Origin:baseURL!},multipart:campos,maxRedirects:0});expect(salida.status()).toBe(303);await pagina.goto(baseURL+'/cuenta');// Sin JavaScript, cuenta/loading.tsx deja el contenido transmitido sin revelar; aquí se confirma que llegó el ingreso y abajo que se ve con JavaScript.
+ await expect(pagina.locator('.cuenta-acceso')).toBeAttached();
  const cookies=await sinJs.cookies();expect(cookies.find(c=>c.name==='sg-excluir-medicion')?.value).toBe('1');expect(cookies.some(c=>/^sb-/.test(c.name))).toBe(false);await sinJs.close();
- const nuevo=await browser.newContext();await nuevo.addCookies(cookies);const destino=await nuevo.newPage();const antes=(await (await request.get('http://127.0.0.1:3173/__test/eventos')).json()).eventos;await destino.goto(baseURL+'/tienda');await expect.poll(()=>destino.evaluate(()=>localStorage.getItem('sg-excluir-medicion'))).toBe('1');expect((await (await request.get('http://127.0.0.1:3173/__test/eventos')).json()).eventos).toBe(antes);await nuevo.close();
+ const nuevo=await browser.newContext();await nuevo.addCookies(cookies);const destino=await nuevo.newPage();const antes=(await (await request.get('http://127.0.0.1:3173/__test/eventos')).json()).eventos;await destino.goto(baseURL+'/cuenta');await expect(destino.locator('.cuenta-acceso')).toBeVisible();await destino.goto(baseURL+'/tienda');await expect.poll(()=>destino.evaluate(()=>localStorage.getItem('sg-excluir-medicion'))).toBe('1');expect((await (await request.get('http://127.0.0.1:3173/__test/eventos')).json()).eventos).toBe(antes);await nuevo.close();
 });
 
 test('la cookie de exclusión también bloquea el permiso sin sesión',async({context})=>{

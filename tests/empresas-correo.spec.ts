@@ -5,7 +5,8 @@ for(const idioma of ['es','en'] as const)test(`Empresas envía desde el sitio ${
  const t=(idioma==='es'?es:en).SolicitudPlan;
  await request.get('http://127.0.0.1:3151/reset');
  await context.addCookies([{name:'sg-idioma',value:idioma,url:baseURL!}]);
- await page.goto('/empresas');await page.locator('#planes .plan button').first().click();
+ // Las hojas apiladas tapan los botones de plan al desplazarse solo; esta prueba es del envío, no del efecto (ver empresas-hojas.spec.ts).
+ await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/empresas');await page.locator('#planes .plan button').first().click();
  const f=page.locator('.solicitud-dialog form');
  await f.locator('[name=empresa]').fill('Empresa de prueba');await f.locator('[name=nombre]').fill('Cliente Ejemplo');await f.locator('[name=correo]').fill(correo);await f.locator('input[type=tel]').fill('8888 8888');await f.locator('[name=equipos]').selectOption('1–5');await f.locator('[name=mensaje]').fill('Necesitamos soporte para nuestra empresa.');await f.locator('[name=consentimiento]').check();
  // If the request cannot be stored, the visitor sees the error and keeps the data. Email is sent afterwards from the durable inbox.
