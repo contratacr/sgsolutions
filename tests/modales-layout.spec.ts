@@ -5,5 +5,5 @@ for(const idioma of ['es','en'])test(`cierre interior y contenido completo ${idi
  await page.goto('/tienda');await page.locator('.carrito-trigger').click();await comprobar(true);
  if(info.project.name==='safari-mobile'){await page.locator('.menu-movil').click();await comprobar();await page.locator('.shop-abrir-filtros').click();const dialogo=page.locator('.shop-panel-filtros');await expect(dialogo).toBeVisible();await dialogo.evaluate(e=>Promise.all(e.getAnimations().map(a=>a.finished)));const cuerpo=await dialogo.locator('.modal-nativo-cuerpo').boundingBox(),cierre=await dialogo.locator(':scope>button').boundingBox();expect(cierre!.y).toBeGreaterThanOrEqual(cuerpo!.y);expect(cierre!.x+cierre!.width).toBeLessThanOrEqual(cuerpo!.x+cuerpo!.width);await dialogo.locator(':scope>button').click();}
  await page.goto('/casos-de-exito');await page.locator('.historia-foto').first().click();await comprobar();
- await page.goto('/empresas');await page.locator('.planes .boton, .plan .boton, .plan-tarjeta .boton').first().click();await comprobar();
+ await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/empresas');await page.locator('.planes .boton, .plan .boton, .plan-tarjeta .boton').first().click();await comprobar();
 });

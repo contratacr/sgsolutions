@@ -48,6 +48,7 @@ for(const idioma of ['es','en'])test(`botón GIS y carrito se conservan al ingre
  expect(await page.evaluate(()=>localStorage.getItem('sg-carrito-v1'))).toBe(JSON.stringify([{id:'eurocomp-2a118312d9683064',cantidad:2}]));
  const cookies=await context.cookies();expect(cookies.some(c=>c.name.includes('auth-token'))).toBeTruthy();
  await page.goto('/cuenta?seccion=compras');
- await expect(page.getByText('2 × Compra previa de prueba')).toBeVisible();
- await expect(page.locator('.cuenta-pedido-cabecera')).toContainText('SG-0042');
+ // cuenta/loading.tsx transmite en streaming: durante el cambio puede haber una copia oculta; debe verse exactamente una.
+ await expect(page.getByText('2 × Compra previa de prueba').filter({visible:true})).toHaveCount(1);
+ await expect(page.locator('.cuenta-pedido-cabecera').filter({visible:true})).toContainText('SG-0042');
 });
