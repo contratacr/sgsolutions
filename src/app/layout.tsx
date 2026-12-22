@@ -65,7 +65,21 @@ export default async function DisenoRaiz({children}: {children: React.ReactNode}
   let sesionIniciada=false;
   let nombreCuenta="";let administradorCuenta=false;let cuentaExcluida=false;let navegadorAdministrador=await navegadorAdministrativoGuardado();
   if((await cookies()).getAll().some(c=>/^sb-.*-auth-token(?:\.\d+)?$/.test(c.name))){
-    try{const cliente=await crearClienteCuenta();const autenticacion=await cliente?.auth.getUser();cuentaExcluida=!cliente||Boolean(autenticacion?.error);const usuario=autenticacion?.data.user;sesionIniciada=Boolean(usuario);nombreCuenta=String(usuario?.user_metadata?.nombre_completo||usuario?.user_metadata?.full_name||usuario?.user_metadata?.name||'').split(' ')[0];if(usuario&&cliente){const perfil=await cliente.from('perfiles').select('rol,activo').eq('id',usuario.id).maybeSingle();navegadorAdministrador=navegadorAdministrador||perfil.data?.rol==='administrador';cuentaExcluida=Boolean(perfil.error)||perfil.data?.rol==='administrador';administradorCuenta=perfil.data?.rol==='administrador'&&perfil.data?.activo===true;}}catch{cuentaExcluida=true;/* No medir una sesión cuyo rol no se pudo verificar. */}
+    try{
+      const cliente=await crearClienteCuenta();
+      // El perfil se consulta a la vez que se verifica la sesión; solo se usa si el usuario verificado es el mismo (RLS valida el token).
+      const idSesion=(await cliente?.auth.getSession())?.data.session?.user.id;
+      const [autenticacion,perfilPrevio]=await Promise.all([cliente?.auth.getUser(),cliente&&idSesion?cliente.from('perfiles').select('rol,activo').eq('id',idSesion).maybeSingle():null]);
+      cuentaExcluida=!cliente||Boolean(autenticacion?.error);
+      const usuario=autenticacion?.data.user;sesionIniciada=Boolean(usuario);
+      nombreCuenta=String(usuario?.user_metadata?.nombre_completo||usuario?.user_metadata?.full_name||usuario?.user_metadata?.name||'').split(' ')[0];
+      if(usuario&&cliente){
+        const perfil=perfilPrevio&&usuario.id===idSesion?perfilPrevio:await cliente.from('perfiles').select('rol,activo').eq('id',usuario.id).maybeSingle();
+        navegadorAdministrador=navegadorAdministrador||perfil.data?.rol==='administrador';
+        cuentaExcluida=Boolean(perfil.error)||perfil.data?.rol==='administrador';
+        administradorCuenta=perfil.data?.rol==='administrador'&&perfil.data?.activo===true;
+      }
+    }catch{cuentaExcluida=true;/* No medir una sesión cuyo rol no se pudo verificar. */}
   }
   const vistaMovilLocal=process.env.NODE_ENV==='development'&&process.env.SG_ENTORNO==='local'&&process.env.SG_MOBILE_PREVIEW==='1';
   const excluirMedicion=navegadorAdministrador||vistaMovilLocal||cuentaExcluida||administradorCuenta||Boolean(await (await import('@/lib/admin-local')).sesionLocal());
