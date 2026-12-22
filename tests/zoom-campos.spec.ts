@@ -12,11 +12,11 @@ for(const idioma of ['es','en'])test(`campos públicos y panel en ${idioma}`,asy
  await context.addCookies([{name:'sg-idioma',value:idioma,domain:'127.0.0.1',path:'/'}]);
  await context.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
  for(const ruta of ['/tienda','/contacto','/soporte','/acceso','/cuenta','/cuenta/recuperar','/admin']){
-  await page.goto(ruta);await expect(page.locator('main')).toBeVisible();await expect(page.locator('html')).toHaveAttribute('lang',idioma);
+  await page.goto(ruta);await page.waitForLoadState('networkidle');await expect(page.locator('main')).toBeVisible();await expect(page.locator('html')).toHaveAttribute('lang',idioma);
   await verificarCampos(page,movil);
   if(movil){const viewport=await page.locator('meta[name=viewport]').getAttribute('content');expect(viewport).not.toMatch(/user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\.0)?(?:,|$)/i);}
  }
- await page.goto('/empresas');await page.locator('#planes .plan button').first().click();
+ await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/empresas');await page.locator('#planes .plan button').first().click();
  const formulario=page.locator('.solicitud-dialog form');await expect(formulario).toBeVisible();
  const campos=await verificarCampos(page,movil);expect(campos.length).toBeGreaterThanOrEqual(6);
  const telefono=formulario.locator('input[type=tel]');const escalaAntes=await page.evaluate(()=>window.visualViewport?.scale);await telefono.focus();await telefono.fill('88888888');await expect(telefono).toHaveValue('88888888');if(movil)expect(await page.evaluate(()=>window.visualViewport?.scale)).toBe(escalaAntes);

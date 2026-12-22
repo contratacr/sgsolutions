@@ -15,7 +15,7 @@ for(const idioma of ['es','en'] as const){
   await page.goto('/admin/doble-factor');await expect(page.locator('.acceso-denegado')).toBeVisible();await expect(mfa(page)).toHaveCount(0);await expect(page.locator('[name=codigo]')).toHaveCount(0);
   for(const ruta of ['/admin','/panel','/panel/pedidos']){await page.goto(ruta);await expect(page.locator('.acceso-denegado')).toBeVisible();await expect(mfa(page)).toHaveCount(0);}
   expect((await (await request.get('http://127.0.0.1:3175/__test/mfa')).json()).operacionesMfa).toBe(antes);
-  await page.goto('/cuenta');await page.locator('.cuenta-salir').click();await expect(page.locator('.cuenta-acceso')).toBeVisible();await expect(mfa(page)).toHaveCount(0);await expect(page.getByRole('heading',{name:t.iniciarSesion,exact:true})).toBeVisible();
+  await page.goto('/cuenta');await page.locator('.cuenta-salir').filter({visible:true}).click();await expect(page.locator('.cuenta-acceso')).toBeVisible();await expect(mfa(page)).toHaveCount(0);await expect(page.getByRole('heading',{name:t.iniciarSesion,exact:true})).toBeVisible();
   await page.screenshot({path:`.privado/evidencias/mfa-cliente-${metodo}-${idioma}-${info.project.name}.png`,fullPage:true});
  });
  test(`rol comercial sin permisos de administrador no exige MFA ${idioma}`,async({page,context})=>{

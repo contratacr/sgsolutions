@@ -7,6 +7,7 @@ http.createServer(async(req,res)=>{
  if(url.pathname==='/auth/v1/settings')return res.end(JSON.stringify({external:{google:false,facebook:false}}));
  if(url.pathname==='/auth/v1/user'){
   if(!req.headers.authorization?.includes('.fixture')){res.statusCode=401;return res.end('{"message":"No test session"}');}
+  if(req.headers.authorization.includes('.fixture-lento'))await new Promise(r=>setTimeout(r,8000));
   return res.end(JSON.stringify(usuario));
  }
  // La demora va en las consultas de la página, no en getUser: el diseño raíz también llama a getUser y retrasaría todo, incluido el esqueleto.

@@ -4,7 +4,7 @@ import {entornoAislado} from './scripts/testing/entorno-aislado.mjs';
 const origen='http://127.0.0.1:3160',fixture='http://127.0.0.1:3161';
 // Cobertura de SEO técnico, textos, apariciones, esqueletos y enlace corto con servicios simulados.
 export default defineConfig({testDir:'./tests',
- testMatch:['robots-sitemap.spec.ts','apariciones-casos.spec.ts','textos-completos.spec.ts','esqueletos-ruta.spec.ts','enlace-vista-previa.spec.ts','empresas-hojas.spec.ts'],
+ testMatch:['robots-sitemap.spec.ts','apariciones-casos.spec.ts','textos-completos.spec.ts','esqueletos-ruta.spec.ts','enlace-vista-previa.spec.ts','empresas-hojas.spec.ts','hallazgos.spec.ts'],
  workers:1,timeout:60000,globalSetup:'./tests/fixtures/contenido-inicio.mjs',globalTeardown:'./tests/fixtures/contenido-fin.mjs',
  use:{baseURL:origen,storageState:sinAvisoPrivacidad(origen),trace:'retain-on-failure'},
  projects:[{name:'escritorio',use:{...devices['Desktop Chrome']}},{name:'safari-movil',use:{...devices['iPhone 13']}}],
