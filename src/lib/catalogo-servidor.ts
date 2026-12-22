@@ -45,7 +45,7 @@ async function leerCatalogoCompartido(){
 }
 
 /** Para pintar páginas: reutiliza la lectura entre solicitudes durante 30 s. Compra, asesoría y panel usan leerCatalogoPublico (siempre fresco). */
-export const leerCatalogoRapido=cache(async()=>process.env.SG_ENTORNO==='local'?leerCatalogoPublico():conTtl('catalogo-publico',30_000,leerCatalogoCompartido).catch(()=>paraLaVenta(publicarCatalogo(obtenerCatalogoInicial()))));
+export const leerCatalogoRapido=cache(async()=>process.env.SG_ENTORNO==='local'?leerCatalogoPublico():conTtl('catalogo-publico',30_000,leerCatalogoCompartido).catch(async error=>{console.error('CATALOGO_COMPARTIDO_NO_DISPONIBLE',error instanceof Error?error.message:'desconocido');return paraLaVenta(await armarCatalogo(null));}));
 
 // Only for authenticated administrators preparing an assisted order.
 export async function leerProductosAsesoria(){

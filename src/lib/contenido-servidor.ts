@@ -32,4 +32,4 @@ async function leerContenidoCompartido(){
 }
 
 /** Para pintar páginas públicas: reutiliza la lectura entre solicitudes durante 30 s. Pagos y panel usan leerContenido (siempre fresco). */
-export const leerContenidoRapido = cache(async () => process.env.SG_ENTORNO==='local' ? leerContenido() : conTtl('contenido-publico',30_000,leerContenidoCompartido).catch(()=>contenidoInicial));
+export const leerContenidoRapido = cache(async () => process.env.SG_ENTORNO==='local' ? leerContenido() : conTtl('contenido-publico',30_000,leerContenidoCompartido).catch(error=>{console.error('CONTENIDO_COMPARTIDO_NO_DISPONIBLE',error instanceof Error?error.message:'desconocido');return contenidoInicial;}));
