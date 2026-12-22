@@ -46,11 +46,22 @@ export function Movimiento({children,hojas:conHojas=false}:{children:ReactNode;h
   };
   const salir=()=>[...activa].forEach(quitar);
   if(matchMedia('(hover: hover) and (pointer: fine)').matches){el.addEventListener('pointermove',mover);el.addEventListener('pointerleave',salir);}
+  // Con teclado, una hoja fija puede quedar con el control enfocado bajo la siguiente: se sube hasta destaparlo.
+  const destapar=(e:FocusEvent)=>{
+   const t=e.target as HTMLElement;
+   requestAnimationFrame(()=>{
+    if(!t.matches(':focus-visible'))return;
+    const siguiente=t.closest('.hoja')?.nextElementSibling;if(!siguiente)return;
+    const r=t.getBoundingClientRect(),tapa=r.bottom-siguiente.getBoundingClientRect().top;
+    if(tapa>0)scrollBy({top:-(tapa+24),behavior:'instant'});
+   });
+  };
+  if(conHojas)el.addEventListener('focusin',destapar);
   const apagar=()=>{if(reducido.matches){el.removeAttribute('data-hojas');el.removeAttribute('data-mov');}};
   reducido.addEventListener('change',apagar);
   return()=>{
    cancelAnimationFrame(fin);ro.disconnect();io.disconnect();removeEventListener('resize',topes);reducido.removeEventListener('change',apagar);
-   el.removeEventListener('pointermove',mover);el.removeEventListener('pointerleave',salir);
+   el.removeEventListener('pointermove',mover);el.removeEventListener('pointerleave',salir);el.removeEventListener('focusin',destapar);
    el.removeAttribute('data-hojas');el.removeAttribute('data-mov');el.removeAttribute('data-arrancando');
    hojas.forEach(h=>h.style.removeProperty('--tope'));
    objetivos.forEach(o=>{o.removeAttribute('data-visto');o.removeAttribute('data-giro');o.style.removeProperty('--rx');o.style.removeProperty('--ry');});

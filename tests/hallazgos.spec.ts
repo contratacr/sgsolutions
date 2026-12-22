@@ -14,7 +14,6 @@ test('el esqueleto aparece aunque Auth tarde con la sesión del encabezado',asyn
 
 test('el foco del teclado en un plan no queda tapado por la hoja siguiente',async({page},info)=>{
  test.skip(info.project.name!=='escritorio','El fallo es de escritorio.');
- test.fail(true,'Las hojas apiladas de /empresas (src/app/hojas.css) cubren el botón enfocado.');
  await page.goto('/empresas');await expect(page.locator('.pila-hojas')).toHaveAttribute('data-hojas','activas');
  const boton=page.locator('#planes .plan button').first();await boton.focus();await page.waitForTimeout(700);
  expect(await boton.evaluate(b=>{const r=b.getBoundingClientRect(),e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return b===e||b.contains(e);})).toBe(true);
