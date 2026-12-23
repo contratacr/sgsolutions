@@ -5,7 +5,8 @@ import type {CatalogoPublico} from './catalogo-modelo';
 let almacen:{url:string;vence:number;existencias:Map<string,number>}|undefined;
 /** Compatibility for published snapshots created before stockDisponible was included. */
 export async function completarExistencias(catalogo:CatalogoPublico):Promise<CatalogoPublico>{
- if(catalogo.productos.every(p=>typeof p.stockDisponible==='number'))return catalogo;
+ // null significa «sin dato» y ya es definitivo: solo falta completar las copias sin el campo.
+ if(catalogo.productos.every(p=>p.stockDisponible!==undefined))return catalogo;
  const url=process.env.SUPABASE_URL,clave=process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(!url||!clave)return catalogo;
  try{
