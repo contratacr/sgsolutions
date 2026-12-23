@@ -13,7 +13,7 @@ const CAPAS:Capa[]=[
 ];
 type Copo={id:number;sprite:string;tam:number;x:number;a:number;dur:number;retraso:number;vueltas:number;deriva:number;dd:number;r0:number;r1:number;escala:number};
 const rnd=(a:number,b:number)=>a+Math.random()*(b-a);
-/** Un único modelo de copo: cristal de 6 brazos con dos ramitas en V por brazo. Trazo azulado ancho debajo y blanco encima. */
+/** Un modelo de copo, intercalado con puntos: cristal de 6 brazos con dos ramitas en V por brazo. Trazo azulado ancho debajo y blanco encima. */
 function dibujarCopo(c:CanvasRenderingContext2D,R:number,color:string,ancho:number){
  c.strokeStyle=color;c.lineCap='round';c.lineJoin='round';c.lineWidth=ancho;
  c.beginPath();
@@ -37,13 +37,25 @@ function crearSprite(R:number,desenfoque:number,dpr:number){
  dibujarCopo(c,R,'#fff',grosor);
  return {url:s.toDataURL(),tam:lado/dpr};
 }
+/** Punto de nieve: disco blanco con borde azulado, para que también se vea sobre fondo claro. */
+function crearPunto(R:number,desenfoque:number,dpr:number){
+ const lado=Math.ceil((R*2+8)*dpr),s=document.createElement('canvas');s.width=s.height=lado;
+ const c=s.getContext('2d')!;c.scale(dpr,dpr);c.translate(lado/dpr/2,lado/dpr/2);
+ if(desenfoque&&'filter' in c)c.filter=`blur(${desenfoque}px)`;
+ c.shadowColor='rgba(40,80,130,.35)';c.shadowBlur=R*.6;
+ c.beginPath();c.arc(0,0,R,0,Math.PI*2);c.fillStyle='#fff';c.fill();
+ c.shadowColor='transparent';c.lineWidth=.8;c.strokeStyle='rgba(70,115,165,.55)';c.stroke();
+ return {url:s.toDataURL(),tam:lado/dpr};
+}
 function generar(calma:boolean):Copo[]{
  const movil=innerWidth<700,dpr=Math.min(devicePixelRatio||1,2),lista:Copo[]=[];let id=0;
  for(const capa of CAPAS){
   // Tres tamaños por capa: el copo es el mismo dibujo y la imagen se reutiliza.
   const sprites=[0,1,2].map(i=>crearSprite(capa.r[0]+(capa.r[1]-capa.r[0])*(i/2),capa.desenfoque,dpr));
+  const puntos=[0,1,2].map(i=>crearPunto((capa.r[0]+(capa.r[1]-capa.r[0])*(i/2))*.38,capa.desenfoque,dpr));
   for(let i=0;i<Math.ceil((movil?capa.nm:capa.n)/(calma?2:1));i++){
-   const sp=sprites[Math.floor(Math.random()*3)],dur=rnd(...capa.caida)*(calma?1.4:1),retraso=calma||Math.random()<.6?-rnd(0,dur*.75):rnd(0,DURACION_S*.55);
+   // Intercalados: de cada cinco, dos son copos y tres son puntos.
+   const sp=(i%5===0||i%5===2?sprites:puntos)[Math.floor(Math.random()*3)],dur=rnd(...capa.caida)*(calma?1.4:1),retraso=calma||Math.random()<.6?-rnd(0,dur*.75):rnd(0,DURACION_S*.55);
    const giro=calma?0:rnd(-capa.giro,capa.giro),r0=rnd(0,360);
    lista.push({id:id++,sprite:sp.url,tam:sp.tam,x:rnd(0,innerWidth),a:rnd(...capa.a),dur,retraso,vueltas:calma?1:Math.max(1,Math.ceil((DURACION_S-retraso)/dur)),deriva:rnd(3,6),dd:calma?0:rnd(.6,1)*capa.deriva*(Math.random()<.5?-1:1),r0,r1:r0+giro,escala:rnd(.9,1.1)});
   }
