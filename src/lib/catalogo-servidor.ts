@@ -5,6 +5,7 @@ import {incorporarEmpresariales} from './incorporar-empresariales';
 import {completarExistencias} from './existencias-catalogo';
 import {cache} from 'react';
 import {conTtl} from './cache-ttl';
+import {leerContenidoCatalogo,type ClienteCatalogo} from './catalogo-cache';
 import {crearClienteAnonimo} from './supabase/anonimo';
 import {migrarCatalogoManual,catalogoPublicoManual} from './catalogo-manual';
 import inicial from './catalogo-inicial.json';
@@ -27,9 +28,9 @@ const leerCatalogoCompleto=cache(async():Promise<CatalogoPublico>=>{
   const local=await leerLocal('catalogo');if(local)return publicarCatalogo(incorporarEmpresariales(migrarCatalogoManual(esquemaCatalogo.parse(local.contenido))));
   const cliente=await crearClienteServidor();
   if(!cliente) return publicarCatalogo(obtenerCatalogoInicial());
-  const {data,error}=await cliente.from('catalogo_publico').select('contenido').eq('id',1).maybeSingle();
+  const {contenido,error}=await leerContenidoCatalogo(cliente as unknown as ClienteCatalogo);
   if(error) console.error('CATALOGO_LECTURA_NO_DISPONIBLE',error.code);
-  return armarCatalogo(data?.contenido);
+  return armarCatalogo(contenido as Parameters<typeof armarCatalogo>[0]);
 });
 
 function paraLaVenta(completo:CatalogoPublico){const c=aplicarMinimosVenta(completo);return {...c,productos:c.productos.filter(p=>!(p.origen==='manual'&&p.stockDisponible===0))};}
@@ -39,9 +40,9 @@ export const leerCatalogoPublico=cache(async()=>paraLaVenta(await leerCatalogoCo
 async function leerCatalogoCompartido(){
  const cliente=crearClienteAnonimo();
  if(!cliente)return paraLaVenta(publicarCatalogo(obtenerCatalogoInicial()));
- const {data,error}=await cliente.from('catalogo_publico').select('contenido').eq('id',1).maybeSingle();
- if(error||!data?.contenido)throw new Error('CATALOGO_NO_DISPONIBLE');
- return paraLaVenta(await armarCatalogo(data.contenido));
+ const {contenido,error}=await leerContenidoCatalogo(cliente as unknown as ClienteCatalogo);
+ if(error||!contenido)throw new Error('CATALOGO_NO_DISPONIBLE');
+ return paraLaVenta(await armarCatalogo(contenido as Parameters<typeof armarCatalogo>[0]));
 }
 
 /** Para pintar páginas: reutiliza la lectura entre solicitudes durante 30 s. Compra, asesoría y panel usan leerCatalogoPublico (siempre fresco). */
