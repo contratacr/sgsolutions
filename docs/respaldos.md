@@ -5,7 +5,7 @@ Workflow `.github/workflows/respaldo.yml`. Destino: bucket privado de Cloudflare
 - Base de datos: diario (`produccion/base/*.dump.cms`, `pg_dump` en formato custom).
 - Archivos de Supabase Storage: domingos (`produccion/archivos/*.tar.gz.cms`).
 - Retención: 30 días con regla de ciclo de vida del bucket.
-- Cifrado: CMS AES-256 con `scripts/respaldo-clave-publica.pem`. La clave privada **no** está en el repositorio ni en GitHub; sin ella los respaldos no se pueden abrir.
+- Cifrado: CMS AES-256 con `scripts/respaldo-clave-publica.crt`. La clave privada **no** está en el repositorio ni en GitHub; sin ella los respaldos no se pueden abrir.
 
 ## Activación
 
@@ -17,7 +17,7 @@ Workflow `.github/workflows/respaldo.yml`. Destino: bucket privado de Cloudflare
 ## Restaurar
 
 ```bash
-openssl cms -decrypt -binary -inform DER -in ARCHIVO.cms -inkey sg-respaldo-privada.pem -recip scripts/respaldo-clave-publica.pem -out ARCHIVO
+openssl cms -decrypt -binary -inform DER -in ARCHIVO.cms -inkey sg-respaldo-privada.pem -recip scripts/respaldo-clave-publica.crt -out ARCHIVO
 pg_restore --no-owner --dbname="URL_DE_UNA_BASE_VACIA" ARCHIVO.dump
 ```
 

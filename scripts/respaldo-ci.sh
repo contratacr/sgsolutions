@@ -5,7 +5,7 @@ set -euo pipefail
 test "${GITHUB_ACTIONS:-}" = "true"
 : "${R2_ENDPOINT:?}" "${R2_BUCKET_RESPALDOS:?}" "${AWS_ACCESS_KEY_ID:?}" "${AWS_SECRET_ACCESS_KEY:?}"
 tipo="${1:-base}"
-clave="$(dirname "$0")/respaldo-clave-publica.pem"
+clave="$(dirname "$0")/respaldo-clave-publica.crt"
 temporal="$(mktemp -d)"
 trap 'rm -rf "$temporal"' EXIT
 fecha="$(date -u +%Y%m%dT%H%M%SZ)"
