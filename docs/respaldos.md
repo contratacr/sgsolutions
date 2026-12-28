@@ -1,26 +1,23 @@
 # Respaldos de SG Solutions
 
-Workflow `.github/workflows/respaldo.yml`. Destino: bucket privado de Cloudflare R2 en la cuenta de SG.
+El Worker de producción copia Supabase al bucket privado `sg-respaldos` de Cloudflare R2 (`respaldo/`, cron `7 * * * *`; hace una copia al día, desde las 3 a. m. de Costa Rica, y reintenta cada hora si falla).
 
-- Base de datos: diario (`produccion/base/*.dump.cms`, `pg_dump` en formato custom).
-- Archivos de Supabase Storage: domingos (`produccion/archivos/*.tar.gz.cms`).
-- Retención: 30 días con regla de ciclo de vida del bucket.
-- Cifrado: CMS AES-256 con `scripts/respaldo-clave-publica.crt`. La clave privada **no** está en el repositorio ni en GitHub; sin ella los respaldos no se pueden abrir.
+| Contenido | Ruta en R2 | Retención |
+| --- | --- | --- |
+| Tablas expuestas por la API, cuentas y manifiesto | `base/AAAA-MM-DD/` | 30 días |
+| Archivos de Storage (solo nuevos o modificados) | `archivos/` | Sin vencimiento |
+| Fallos | `errores/` y correo al remitente de Brevo | — |
 
-## Activación
+Cifrado: AES-256-GCM con la llave envuelta por RSA. La clave privada **no** está en el repositorio ni en Cloudflare; sin ella las copias no se pueden abrir.
 
-1. Activar R2, crear el bucket `sg-respaldos` y su regla de borrado a 30 días.
-2. En el environment `respaldos` de GitHub: secretos `DATABASE_URL` (cadena *Session pooler*, puerto 5432), `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY` (token limitado a ese bucket); variables `R2_ENDPOINT` y `R2_BUCKET_RESPALDOS`.
-3. Variable de repositorio `RESPALDOS_ACTIVOS=true`.
-4. Ejecutar a mano (`base` y `archivos`) y probar la restauración antes de darlo por activo.
+No incluye: contraseñas ni factores de doble autenticación (hay que volver a configurarlos tras restaurar), el esquema `sg_archivo` (archivado y vacío) ni el esquema de la base, que vive en `supabase/migrations/`.
+
+Los archivos borrados en Supabase se conservan en R2; ante una solicitud de eliminación de datos personales hay que borrarlos también allí.
 
 ## Restaurar
 
-```bash
-openssl cms -decrypt -binary -inform DER -in ARCHIVO.cms -inkey sg-respaldo-privada.pem -recip scripts/respaldo-clave-publica.crt -out ARCHIVO
-pg_restore --no-owner --dbname="URL_DE_UNA_BASE_VACIA" ARCHIVO.dump
-```
-
-Restaurar primero en una base aparte, nunca directamente sobre producción. Los roles y extensiones propios de Supabase pueden dar errores al restaurar en un Postgres común.
-
-Estado: preparado y probado en local; **todavía no activo**.
+1. Base vacía con las migraciones aplicadas (por ejemplo `npm run db:iniciar`).
+2. `node scripts/respaldo/descargar.mjs AAAA-MM-DD .privado/restauracion`
+3. `node scripts/respaldo/restaurar-sql.mjs .privado/restauracion > .privado/restaurar.sql` y ejecutarlo con `psql` como superusuario.
+4. Subir los archivos de `.privado/restauracion/archivos/` a los mismos buckets y rutas.
+5. Borrar la carpeta descargada: contiene datos personales sin cifrar.

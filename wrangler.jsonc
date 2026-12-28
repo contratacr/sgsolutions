@@ -10,7 +10,9 @@
     "traces": {"enabled": false}
   },
   "main": "worker.mjs",
-  "triggers": {"crons": ["*/15 * * * *"]},
+  "triggers": {"crons": ["*/15 * * * *", "7 * * * *"]},
+  // Copia diaria cifrada de Supabase. Ver docs/respaldos.md.
+  "r2_buckets": [{"binding": "RESPALDOS", "bucket_name": "sg-respaldos"}],
   "compatibility_date": "2026-09-09",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {"directory": ".open-next/assets", "binding": "ASSETS"},
