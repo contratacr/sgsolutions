@@ -32,5 +32,6 @@ export async function verificarIdToken(c:ConfigGoogle,token:string,nonce:string,
   // Google solo administra el buzón si es Gmail o un dominio de Workspace (`hd`). En otros, el correo pudo cambiar de dueño.
   autoridad:correo.endsWith('@gmail.com')||typeof p.hd==='string'&&correo.endsWith('@'+p.hd.toLowerCase()),
   metadatos:Object.fromEntries(Object.entries({full_name:texto(p.name),name:texto(p.name),avatar_url:texto(p.picture)}).filter(([,v])=>v)),
-  marca:sha256('google-id-token:'+token),vence:new Date((p.exp as number)*1000+60000)};
+  // Por contenido y no por texto: la firma admite varias escrituras en base64url. El nonce es único en cada acceso.
+  marca:sha256('google-id-token:'+JSON.stringify([p.sub,p.nonce])),vence:new Date((p.exp as number)*1000+60000)};
 }
