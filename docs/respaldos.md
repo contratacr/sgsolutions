@@ -1,6 +1,6 @@
 # Respaldos de SG Solutions
 
-El Worker de producción copia Supabase al bucket privado `sg-respaldos` de Cloudflare R2 (`respaldo/`, cron `7 * * * *`; hace una copia al día, desde las 3 a. m. de Costa Rica, y reintenta cada hora si falla).
+El Worker de producción copia los datos al bucket privado `sg-respaldos` de Cloudflare R2 (`respaldo/`, cron `7 * * * *`; hace una copia al día, desde las 3 a. m. de Costa Rica, y reintenta cada hora si falla). El origen es Supabase o, con `SG_DATOS=cloudflare`, `BaseSG` y el bucket `sg-archivos`; el formato es el mismo.
 
 | Contenido | Ruta en R2 | Retención |
 | --- | --- | --- |
@@ -10,11 +10,23 @@ El Worker de producción copia Supabase al bucket privado `sg-respaldos` de Clou
 
 Cifrado: AES-256-GCM con la llave envuelta por RSA. La clave privada **no** está en el repositorio ni en Cloudflare; sin ella las copias no se pueden abrir.
 
-No incluye: contraseñas ni factores de doble autenticación (hay que volver a configurarlos tras restaurar), el esquema `sg_archivo` (archivado y vacío) ni el esquema de la base, que vive en `supabase/migrations/`.
+No incluye: contraseñas, sesiones, enlaces de correo ni factores de doble autenticación (hay que volver a configurarlos tras restaurar), el esquema `sg_archivo` de Supabase (archivado y vacío) ni el esquema de la base, que vive en `supabase/migrations/` y `datos/esquema.ts`. Desde `BaseSG`, si `historial_roles_clientes` tiene filas, se guarda aparte.
 
 Los archivos borrados en Supabase se conservan en R2; ante una solicitud de eliminación de datos personales hay que borrarlos también allí.
 
-## Restaurar
+## Restaurar en BaseSG
+
+1. `node scripts/respaldo/descargar.mjs AAAA-MM-DD .privado/restauracion`
+2. `node scripts/respaldo/subir-restauracion.mjs .privado/restauracion`
+3. Subir la orden `{"id":"restaurar-AAAAMMDD","accion":"restaurar"}` a `sg-archivos/_operacion/orden.json`. Si la base ya estaba activa o el sitio ya usa `SG_DATOS=cloudflare`, hay que agregar `"confirmar":"REEMPLAZAR-BASE-ACTIVA"`: **reemplaza todos los datos actuales**.
+4. Revisar `_operacion/estado.json`. Al terminar bien se borran las tablas en claro de R2; si falla, bórrelas a mano.
+5. Borrar la carpeta local descargada.
+
+Los números de secuencia se deducen de las filas copiadas; si la base conserva los suyos, nunca retroceden. `historial_roles_clientes` no se restaura solo.
+
+Para un borrado o cambio accidental reciente, la recuperación a un punto en el tiempo (30 días) de Durable Objects suele ser mejor que la copia diaria.
+
+## Restaurar en Postgres
 
 1. Base vacía con las migraciones aplicadas (por ejemplo `npm run db:iniciar`).
 2. `node scripts/respaldo/descargar.mjs AAAA-MM-DD .privado/restauracion`
