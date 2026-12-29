@@ -30,7 +30,8 @@ export function implementarDisparador(funcion:string,disparador:Disparador){
  if(!enlaces.some(e=>e.funcion===funcion))throw new Error(`Disparador desconocido: ${funcion}`);
  implementados.set(funcion,disparador);
 }
-export const disparadoresPendientes=()=>[...new Set(enlaces.map(e=>e.funcion))].filter(f=>!implementados.has(f));
+export const funcionesDisparador=[...new Set(enlaces.map(e=>e.funcion))];
+export const disparadoresPendientes=()=>funcionesDisparador.filter(f=>!implementados.has(f));
 export function disparar(momento:Enlace['momento'],evento:Evento){
  for(const e of enlaces){
   if(e.tabla!==evento.tabla||e.momento!==momento||!e.operaciones.includes(evento.operacion))continue;

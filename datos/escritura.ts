@@ -29,10 +29,10 @@ const intacta=(fila:Fila,nombre:string)=>Boolean(Object.getOwnPropertyDescriptor
 /** Copia que conserva sin cargar los documentos pendientes. */
 function copiar(fila:Fila){const copia:Fila={};for(const n of Object.keys(fila)){if(intacta(fila,n))perezosa(copia,n,()=>fila[n]);else copia[n]=fila[n];}return copia;}
 
-/** Filas con su rowid. sufijo: order by / limit fijos del código. */
-export function leerRegistros(ctx:Contexto,tabla:string,donde='1',parametros:Valor[]=[],sufijo=''):Registro[]{
- const t=definicion(tabla),columnas=Object.keys(t.columnas);
- return ctx.sql.exec<Record<string,Valor>>(`select rowid as _rowid,${[...columnas,...Object.keys(t.derivadas??{})].join(',')} from ${tabla} where ${donde} ${sufijo}`,...parametros).toArray().map(crudo=>{
+/** Filas con su rowid. sufijo: order by / limit fijos del código. solo: columnas que se van a usar, si únicamente se lee. */
+export function leerRegistros(ctx:Contexto,tabla:string,donde='1',parametros:Valor[]=[],sufijo='',solo?:string[]):Registro[]{
+ const t=definicion(tabla),columnas=solo?[...new Set([...t.clave,...solo])]:Object.keys(t.columnas);
+ return ctx.sql.exec<Record<string,Valor>>(`select rowid as _rowid,${[...columnas,...solo?[]:Object.keys(t.derivadas??{})].join(',')} from ${tabla} where ${donde} ${sufijo}`,...parametros).toArray().map(crudo=>{
   const fila:Fila={};
   for(const n of columnas){
    const c=t.columnas[n];

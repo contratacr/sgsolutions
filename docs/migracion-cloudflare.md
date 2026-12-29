@@ -31,6 +31,16 @@ Convenciones: mismos nombres de tablas y columnas. Fechas en texto UTC con forma
 
 La fuente de verdad del comportamiento es `supabase/migrations/` (gana la última definición). Cada función portada lleva una prueba diferencial: el mismo caso contra Postgres (PGlite, como en `tests/sql/`) y contra SQLite, con resultados iguales.
 
+### Diferencias decididas con Postgres
+
+- Toda escritura pasa por `datos/escritura.ts`; con SQL directo no corren disparadores ni las restricciones con expresión regular.
+- Fechas siempre con seis decimales (PostgREST omite los ceros). Representan el mismo instante y sirven para filtrar por igualdad.
+- Un intento fallido no gasta números de secuencia; ningún número entregado se reutiliza.
+- El orden de texto usa `Intl.Collator('en-US')`; `>` y `<` sobre texto comparan por bytes.
+- `soporte_empresas` y `soporte_equipos` guardan una columna interna `*_clave` para el único sin mayúsculas ni espacios.
+- `publicidad_cola.fbc` acepta de 1 a 300 caracteres como pide la migración; Postgres rechaza esa expresión (su máximo es 255) y en PGlite falla todo evento con `fbc`; falta confirmarlo en producción.
+- Las claves foráneas a `auth.users` las comprueba `datos/enganche.ts`; `alBorrarUsuario` aplica las cascadas.
+
 ## Cambio y reversa
 
 `SG_DATOS=supabase|cloudflare` elige el origen. Supabase queda intacto hasta que el nuevo sistema lleve un tiempo estable; borrarlo requiere aprobación expresa del usuario.
@@ -40,6 +50,22 @@ La fuente de verdad del comportamiento es `supabase/migrations/` (gana la últim
 3. Importación de prueba a un `BaseSG` de ensayo y comparación completa.
 4. Ventana corta sin escrituras: importación final, comparación, cambio de bandera.
 5. Los 5 administradores crean contraseña nueva y registran de nuevo el doble factor.
+
+## Cuentas (`datos/cuentas/`)
+
+Lógica completa y probada, sin conectar a la aplicación. `src/lib/datos/cuenta-cliente.ts` ofrece `crearAuth` (equivale a `cliente.auth`) y `crearAuthAdmin` (equivale a `clienteGestionUsuarios()`).
+
+Para conectar, detrás de `SG_DATOS`:
+
+1. `datos/objeto.ts`: sumar `...migracionesCuentas` a sus migraciones y un método `cuentas(nombre,args){return ejecutarCuentas(this.base,nombre,args);}`.
+2. Crear el servicio con `crearServicioCuentas({llamar,llave:SG_CUENTAS_LLAVE,origen:PEDIDOS_ORIGEN_PUBLICO,enviar:enviarCorreoCuenta,despues:after,google})`, donde `llamar` es ese método, y el cliente de datos con `auth.identidad`.
+3. `src/app/cuenta/confirmar/route.ts`: pasar también el `state` (`exchangeCodeForSession(codigo,state)`). `src/proxy.ts` ya no necesita renovar nada. `proveedoresCuenta` devuelve `google` si hay cliente configurado y `facebook:false`.
+4. IP: solo `cf-connecting-ip`.
+5. Administradores importados: `inviteUserByEmail` envía el enlace a `/admin/activar`; allí crean la contraseña, entran y registran el doble factor.
+
+Reglas que difieren de Supabase: la sesión normal vence a los 30 días sin uso (90 como máximo) y la del panel a 1 día sin uso (7 como máximo); la contraseña solo se cambia desde un enlace de correo reciente o con doble factor; la clave del registro queda pendiente hasta confirmar el código en el mismo navegador; Google se vincula por correo solo si administra ese buzón y nunca a un administrador (hay que importar sus identidades).
+
+Pruebas: `node --import tsx --test tests/datos/cuentas-*.mjs`.
 
 ## Reparto
 
