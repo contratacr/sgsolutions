@@ -6,9 +6,9 @@ import { crearClienteCuenta } from '@/lib/supabase/cuenta';
 import { cookies } from 'next/headers';
 
 export async function GET(request: NextRequest) {
-  // Next dev puede construir request.url con localhost aunque la petición use 127.0.0.1.
+  // Next puede construir request.url con localhost aunque la petición use 127.0.0.1.
   const host=request.headers.get('host')??'';
-  const origen = process.env.NODE_ENV === 'development' && /^(127\.0\.0\.1|localhost):\d{1,5}$/.test(host)
+  const origen = (process.env.NODE_ENV === 'development' || process.env.SG_ENTORNO === 'local') && /^(127\.0\.0\.1|localhost):\d{1,5}$/.test(host)
     ? `http://${host}` : new URL(request.url).origin;
   const almacenRetorno=await cookies();
   const regreso=retornoCompra(almacenRetorno.get('sg-retorno-compra')?.value);

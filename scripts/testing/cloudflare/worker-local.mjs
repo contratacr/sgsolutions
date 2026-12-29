@@ -1,7 +1,15 @@
 // Entrada SOLO del modo local (cloudflare-local.mjs). Es el Worker real más una puerta para preparar y revisar datos ficticios.
 // wrangler.jsonc apunta a worker.mjs, así que esto nunca se publica; además exige entorno local y un secreto de un solo uso.
-import aplicacion from '../../../worker.mjs';
+import aplicacion,{BaseSG as Publicada} from '../../../worker.mjs';
 export * from '../../../worker.mjs';
+/** La app marca «pruebas» fuera de producción y esos pedidos no reservan existencias. Aquí la base es ficticia: se guardan como
+ *  de producción para recorrer las reservas reales. */
+export class BaseSG extends Publicada{
+ consultar(consulta,identidad){
+  if(consulta?.tabla==='pedidos_manuales'&&consulta.accion==='insert'){const real=f=>({...f,entorno:'produccion'});consulta={...consulta,filas:Array.isArray(consulta.filas)?consulta.filas.map(real):real(consulta.filas)};}
+  return super.consultar(consulta,identidad);
+ }
+}
 const PUERTA='/__local/';
 export default {
  async fetch(solicitud,env,ctx){

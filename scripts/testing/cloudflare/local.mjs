@@ -25,7 +25,7 @@ if(!argumentos.includes('--sin-compilar')||!existsSync(path.join(raiz,'.open-nex
 const archivoLlaves=path.join(carpeta,'llaves.json'),nueva=!existsSync(archivoLlaves);
 if(nueva)await writeFile(archivoLlaves,JSON.stringify({SG_CUENTAS_LLAVE:randomBytes(32).toString('base64'),SG_FIRMA_LLAVE:randomBytes(32).toString('hex'),PEDIDOS_ENLACE_SECRET:randomBytes(32).toString('hex'),SG_LOCAL_PUERTA:randomBytes(24).toString('hex'),SG_MEDICION_PROCESADOR_SECRET:randomBytes(32).toString('hex')}),{mode:0o600});
 const llaves=JSON.parse(await readFile(archivoLlaves,'utf8'));
-const vars={...llaves,SG_DATOS:'cloudflare',SG_ENTORNO:'local',SG_PRUEBAS_INTEGRACION:'1',SG_ADMIN_LOCAL:'0',SG_META_ACTIVO:'0',SG_SERVICIOS_PRUEBA_ORIGEN:`http://127.0.0.1:${puertoServicios}`,
+const vars={...llaves,SG_DATOS:'cloudflare',SG_ENTORNO:'local',SG_QA_LOCAL:'1',SG_PRUEBAS_INTEGRACION:'1',SG_ADMIN_LOCAL:'0',SG_META_ACTIVO:'0',SG_SERVICIOS_PRUEBA_ORIGEN:`http://127.0.0.1:${puertoServicios}`,
  PEDIDOS_MANUALES_ACTIVOS:'1',PEDIDOS_ORIGEN_PUBLICO:origen,GOOGLE_CLIENT_ID:clienteGoogle,BREVO_API_KEY:'local',BREVO_REMITENTE:'local@example.com',
  EUROCOMP_WEB_SERVICE_ID:'0',EUROCOMP_PASSWORD:'local',EUROCOMP_ACTUALIZACION_ACTIVA:'1',
  TILOPAY_MODO:'pruebas',TILOPAY_API_USER:'local',TILOPAY_API_PASSWORD:'local',TILOPAY_API_KEY:'local',TILOPAY_PRUEBA_VERIFICADA_EN:new Date().toISOString(),TILOPAY_RETORNO_URL:`${origen}/api/pagos/tilopay/resultado`};
