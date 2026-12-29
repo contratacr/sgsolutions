@@ -2,9 +2,9 @@ import {describe,test} from 'node:test';import assert from 'node:assert/strict';
 import {CLAVE,entorno,id,ORIGEN} from './ayuda-cuentas.mjs';
 import {base32,codigoTotp,pasoTotp} from '../../datos/cuentas/cripto.ts';
 const codigo=r=>r.error?.code??r.error?.name,CORREO='admin@example.com';
-/** Administrador importado sin clave ni factor, y su activación completa por enlace. */
+/** Administrador importado sin clave ni factor, y su activación completa por enlace, con el permiso de alta ya abierto. */
 async function activar(e,n,clave=CLAVE){
- assert.equal((await e.admin.admin.inviteUserByEmail(CORREO,{redirectTo:ORIGEN+'/admin/activar'})).error,null);const u=await e.enlace(),p=new URLSearchParams(u.hash.slice(1));
+ await e.permiso(id(1)); assert.equal((await e.admin.admin.inviteUserByEmail(CORREO,{redirectTo:ORIGEN+'/admin/activar'})).error,null);const u=await e.enlace(),p=new URLSearchParams(u.hash.slice(1));
  assert.equal(u.pathname+u.search,'/admin/activar','el token va en el fragmento');assert.equal(p.get('type'),'invite');
  const r=await n.auth.setSession({access_token:p.get('access_token'),refresh_token:p.get('refresh_token')});if(clave)assert.equal((await n.auth.updateUser({password:clave})).error,null);return {r,p};
 }
@@ -67,7 +67,7 @@ test('panel: vence, se revoca, se bloquea y se restablece con supervisión',asyn
  for(let i=0;i<8;i++){e.avanzar(80000);await n.auth.getUser();}assert.equal((await n.auth.getUser()).data.user,null,'máximo 7 días');assert.equal(e.rpcCon(hash,'es_administrador_activo').error.code,'42501');
  await entrar(n);await n.auth.mfa.challengeAndVerify({factorId:f.id,code:totp(f.totp.secret)});e.avanzar(86401);assert.equal((await n.auth.getUser()).data.user,null,'un día sin uso');
  await entrar(n);await n.auth.mfa.challengeAndVerify({factorId:f.id,code:totp(f.totp.secret)});assert.equal(n.rpc('es_administrador_activo').data,true);assert.equal((await e.admin.admin.mfa.deleteFactor({id:f.id,userId:id(1)})).error,null);
- assert.equal((await n.auth.getUser()).data.user,null);await entrar(n);assert.equal((await n.auth.mfa.enroll({factorType:'totp'})).error,null);assert.equal(n.rpc('es_administrador_activo').data,false);
+ assert.equal((await n.auth.getUser()).data.user,null);await entrar(n);await e.permiso(id(1));assert.equal((await n.auth.mfa.enroll({factorType:'totp'})).error,null);assert.equal(n.rpc('es_administrador_activo').data,false);
 });
 test('un cliente con aal2 no es administrador; una identidad aal2 falsa tampoco sirve',async()=>{
  const {e,totp}=await admin(),c=await e.cliente('c@example.com'),f=(await c.auth.mfa.enroll({factorType:'totp'})).data;await c.auth.mfa.challengeAndVerify({factorId:f.id,code:totp(f.totp.secret)});assert.equal(c.rpc('es_administrador_activo').data,false);

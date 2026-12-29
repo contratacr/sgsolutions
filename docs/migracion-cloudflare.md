@@ -61,9 +61,14 @@ Para conectar, detrás de `SG_DATOS`:
 2. Crear el servicio con `crearServicioCuentas({llamar,llave:SG_CUENTAS_LLAVE,origen:PEDIDOS_ORIGEN_PUBLICO,enviar:enviarCorreoCuenta,despues:after,google})`, donde `llamar` es ese método, y el cliente de datos con `auth.identidad`.
 3. `src/app/cuenta/confirmar/route.ts`: pasar también el `state` (`exchangeCodeForSession(codigo,state)`). `src/proxy.ts` ya no necesita renovar nada. `proveedoresCuenta` devuelve `google` si hay cliente configurado y `facebook:false`.
 4. IP: solo `cf-connecting-ip`.
-5. Administradores importados: `inviteUserByEmail` envía el enlace a `/admin/activar`; allí crean la contraseña, entran y registran el doble factor.
+5. Administradores importados: `inviteUserByEmail` envía el enlace a `/admin/activar`; allí crean la contraseña, entran y registran el doble factor. Importar no les da permiso para registrarlo (ver abajo).
+6. Exportar `permitirAltaFactor(ctx,{usuario}|{correo})` de `datos/cuentas` al mecanismo de operación del objeto, dentro de una transacción y con identidad de servicio. Nunca desde una ruta web.
 
 Reglas que difieren de Supabase: la sesión normal vence a los 30 días sin uso (90 como máximo) y la del panel a 1 día sin uso (7 como máximo); la contraseña solo se cambia desde un enlace de correo reciente o con doble factor; la clave del registro queda pendiente hasta confirmar el código en el mismo navegador; Google se vincula por correo solo si administra ese buzón y nunca a un administrador (hay que importar sus identidades).
+
+Primer factor de un administrador: exige un permiso de un solo uso que dura 30 minutos y se consume al verificar el código. Sin él, `enroll` y `challengeAndVerify` responden `mfa_enrollment_not_allowed`. Se abre de tres formas: al nombrar administrador a alguien (`gestionar_acceso_usuario`), con la RPC `permitir_alta_factor` de otro administrador con doble factor, o con la operación interna, que solo hace falta para la primera persona tras importar. Restablecimiento supervisado: `mfa.deleteFactor` y luego `permitir_alta_factor`.
+
+Límites: cada quien tiene cupo por correo y red (429); el de cada buzón se gasta solo al enviar y, si se agota, no se nota en la respuesta. El panel tiene su propio cupo. Un navegador que ya entró lleva 180 días la cookie firmada `sg-navegador`, que le da cupo propio y no reemplaza ninguna comprobación. Cada ingreso calcula dos `scrypt` (cuenta y registro pendiente) para no revelar si el correo existe.
 
 Pruebas: `node --import tsx --test tests/datos/cuentas-*.mjs`.
 

@@ -36,6 +36,8 @@ export const declaradas:Record<string,Declaracion>={
  medicion_pagos_pendientes:f('servicio',{},'filas'),
  mis_pedidos:f('usuario',{},'filas'),
  mis_pedidos_referencias:f('usuario',{},'filas'),
+ /** Propia de Cloudflare: permiso de un solo uso para que un administrador registre su primer factor. */
+ permitir_alta_factor:f('usuario',{usuario:'uuid'},'vacio'),
  popularidad_catalogo:f('servicio',{},'filas'),
  popularidad_productos_agregada_panel:f('usuario',{dias:['entero',30]}),
  popularidad_productos_panel:f('usuario',{dias:['entero',30]}),

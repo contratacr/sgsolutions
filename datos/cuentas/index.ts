@@ -16,4 +16,4 @@ export function ejecutarCuentas<K extends keyof Operaciones>(base:{sql:Sql;trans
  return base.transaccion(()=>operacionesCuentas[nombre](ctx,args as Record<string,unknown>));
 }
 export {migracionesCuentas} from './esquema';
-export {resolverIdentidad,type Operaciones} from './operaciones';
+export {permitirAltaFactor,resolverIdentidad,type Operaciones} from './operaciones';

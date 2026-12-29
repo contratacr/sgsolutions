@@ -14,8 +14,6 @@ export interface Orden{id:string;accion:'importar'|'comparar'|'estado'|'restaura
 export interface EntornoOrdenes{ARCHIVOS:R2;BASE_SG:{idFromName(n:string):unknown;get(id:never):unknown};SG_DATOS?:string;SUPABASE_URL?:string;SUPABASE_SERVICE_ROLE_KEY?:string}
 const INTENTOS=5;
 const ACCIONES=['importar','comparar','estado','restaurar','permitir-factor'];
-/** Operación interna de datos/cuentas que abre, por un solo uso, el alta del doble factor de un administrador. */
-export const OPERACION_PERMISO_FACTOR='cuentas_permitir_alta_factor';
 const UUID=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 export async function atenderOrden(env:EntornoOrdenes,{pedir=fetch,ahora=()=>new Date(),pasos}:{pedir?:typeof fetch;ahora?:()=>Date;pasos?:number}={}){
@@ -48,10 +46,9 @@ export async function atenderOrden(env:EntornoOrdenes,{pedir=fetch,ahora=()=>new
   if(accion==='permitir-factor'){
    const usuario=String(orden.usuario??'');
    if(!UUID.test(usuario)){await terminar({error:'USUARIO_INVALIDO'});return 'rechazada';}
-   const cuentas=env.BASE_SG.get(env.BASE_SG.idFromName('principal') as never) as {cuentas(n:string,a:unknown):Promise<{error?:string}|undefined>};
-   const r=await cuentas.cuentas(OPERACION_PERMISO_FACTOR,{usuario,segundos:1800});
-   await terminar(r?.error?{error:codigoSeguro(new Error(String(r.error).toUpperCase()))}:{resultado:'permiso-abierto',usuario:abreviar(usuario),minutos:30});
-   return r?.error?'rechazada':'hecho';
+   try{await base.operar('permitir_factor',{usuario});}
+   catch(e){await terminar({error:codigoSeguro(e)});return 'rechazada';}
+   await terminar({resultado:'permiso-abierto',usuario:abreviar(usuario),minutos:30});return 'hecho';
   }
   const restaurar=accion==='restaurar',reemplazar=restaurar&&orden.confirmar==='REEMPLAZAR-BASE-ACTIVA';
   // Importar nunca pisa la base que ya sirve la tienda; restaurar solo con la frase de confirmación.

@@ -90,4 +90,11 @@ create table historial_roles_clientes(
  creado_en text not null
 ) strict;
 create index historial_roles_clientes_usuario on historial_roles_clientes(usuario_id);
+`},{nombre:'cuentas_0002',sql:`
+create table auth_altas_factor(
+ user_id text primary key references auth_users(id) on delete cascade,
+ abierto_por text not null,
+ vence_en text not null
+) strict;
+create index auth_altas_factor_vence on auth_altas_factor(vence_en);
 `}];

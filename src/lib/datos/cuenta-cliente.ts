@@ -2,27 +2,27 @@
 // Sin `next` ni `server-only` para poder probarlo en Node; lo crea el servidor y va detrás de SG_DATOS.
 import {renderSVG} from 'uqr';
 import {sha256} from '../../../datos/cuentas/cripto';
-import {ErrorCuentas,type ServicioCuentas} from '../../../datos/cuentas/servicio';
+import {DURA_NAVEGADOR,ErrorCuentas,type ServicioCuentas} from '../../../datos/cuentas/servicio';
 import type {Identidad} from '../../../datos/tipos';
 import type {FactorAuth,UsuarioAuth} from '../../../datos/cuentas/operaciones';
 export type AlmacenCookies={get(nombre:string):string|undefined;set(nombre:string,valor:string,opciones:{httpOnly:true;secure:boolean;sameSite:'lax';path:'/';maxAge:number}):void};
 export type ErrorAuth={name:string;message:string;status:number;code?:string};
 export type Contexto={servicio:ServicioCuentas;cookies:AlmacenCookies;/** Verdadero salvo en http local. */seguro:boolean;/** cf-connecting-ip, nunca x-forwarded-for. */ip:string|null};
 type Respuesta<T,V={[K in keyof T]:null}>=Promise<{data:T;error:null}|{data:V;error:ErrorAuth}>;
-const ESTADOS:Record<string,number>={over_request_rate_limit:429,over_email_send_rate_limit:429,weak_password:422,same_password:422,email_exists:422,mfa_verification_failed:422,too_many_enrolled_mfa_factors:422,otp_expired:403,session_not_found:403,bad_jwt:403,identity_requires_password:403,insufficient_aal:401,mfa_factor_not_found:404,user_not_found:404};
+const ESTADOS:Record<string,number>={over_request_rate_limit:429,over_email_send_rate_limit:429,weak_password:422,same_password:422,email_exists:422,mfa_verification_failed:422,too_many_enrolled_mfa_factors:422,otp_expired:403,session_not_found:403,bad_jwt:403,identity_requires_password:403,insufficient_aal:401,mfa_enrollment_not_allowed:403,mfa_factor_not_found:404,user_not_found:404};
 const SIN_SESION:ErrorAuth={name:'AuthSessionMissingError',message:'Auth session missing!',status:400};
 const convertir=(e:unknown):ErrorAuth=>e instanceof ErrorCuentas?{name:'AuthApiError',message:e.code,code:e.code,status:ESTADOS[e.code]??400}:{name:'AuthRetryableFetchError',message:'Servicio de cuentas no disponible',status:0};
 const DIA=86400;
 export function crearAuth({servicio,cookies,seguro,ip}:Contexto){
  // El prefijo __Host- obliga a Secure, Path=/ y sin Domain: un subdominio no puede imponer la cookie.
- const nombre=(n:string)=>(seguro?'__Host-':'')+n,SESION=nombre('sg-sesion'),REGISTRO=nombre('sg-registro'),OAUTH=nombre('sg-oauth');
+ const nombre=(n:string)=>(seguro?'__Host-':'')+n,SESION=nombre('sg-sesion'),REGISTRO=nombre('sg-registro'),OAUTH=nombre('sg-oauth'),NAVEGADOR=nombre('sg-navegador');
  const poner=(n:string,valor:string,maxAge:number)=>cookies.set(n,valor,{httpOnly:true,secure:seguro,sameSite:'lax',path:'/',maxAge});
- const leer=(n:string)=>{const v=cookies.get(n);return v&&v.length<=200?v:null;};
+ const leer=(n:string)=>{const v=cookies.get(n);return v&&v.length<=300?v:null;};
  const resumen=(n:string)=>{const v=leer(n);return v?sha256(v):null;};
- const previa=()=>({sesion:resumen(SESION),ip});
+ const previa=()=>({sesion:resumen(SESION),ip,navegador:leer(NAVEGADOR),registro:resumen(REGISTRO)});
  let memoria:ReturnType<ServicioCuentas['sesion']>|null=null;
  const consultar=()=>{const h=resumen(SESION);return memoria??=h?servicio.sesion(h):Promise.resolve(null);};
- function abrir(r:{token:string;usuario:UsuarioAuth}){memoria=null;poner(SESION,r.token,90*DIA);return {user:r.usuario,session:{user:r.usuario}};}
+ function abrir(r:{token:string;usuario:UsuarioAuth}){memoria=null;poner(SESION,r.token,90*DIA);if(r.usuario.email)poner(NAVEGADOR,servicio.navegador(r.usuario.email),DURA_NAVEGADOR);return {user:r.usuario,session:{user:r.usuario}};}
  async function intentar<T,V>(vacio:V,accion:()=>Promise<T>):Promise<{data:T;error:null}|{data:V;error:ErrorAuth}>{try{return {data:await accion(),error:null};}catch(e){return {data:vacio,error:convertir(e)};}}
  const nadie={user:null,session:null},entrada=(accion:()=>Promise<{token:string;usuario:UsuarioAuth}>)=>intentar(nadie,async()=>abrir(await accion()));
  return {
