@@ -25,7 +25,14 @@ Los cuatro workflows están preparados como YAML en `docs/automatizaciones/`. Gi
 - Respaldo diario: debe activarse cuando se configure el proyecto real, clave de cifrado, destino privado y retención. Sin secretos configurados, la acción debe omitir ejecución claramente; no simular éxito de un respaldo inexistente.
 
 ## Volver atrás
-Guardar el ID de versión del Worker antes de cada despliegue. Para revertir aplicación: ejecutar rollback de Wrangler a esa versión desde un workflow manual aprobado. Las migraciones no se revierten automáticamente: crear una nueva migración correctiva compatible. Si hay pérdida de datos, restaurar respaldo en una base aislada, comprobar integridad y decidir recuperación antes de tocar producción. Documentar y ensayar el procedimiento antes del primer uso comercial.
+El Worker tiene una base propia (`BaseSG`, Durable Object). **No use `wrangler rollback` hacia una versión anterior a ella**: Cloudflare no permite revertir a través de una migración de Durable Objects, y publicar sin la clase puede exigir borrarla con sus datos. La reversa del código es publicar otra versión que conserve tres cosas: la clase `BaseSG` exportada, su enlace `BASE_SG` y la migración `v1`.
+
+- **Mientras los datos estén en Supabase:** la rama `reversa-durable` es el sitio anterior a la migración con esas tres piezas; no toca los datos de `BaseSG`. Quite `SG_DATOS` y `SG_PAUSA` y publíquela por el proceso normal, con aprobación. Los crons y los enlaces de R2 quedan como en esa versión.
+- **Después de reabrir ventas con `SG_DATOS=cloudflare`:** no la use, porque lee Supabase. Publique una corrección o una versión anterior que ya lea la base nueva. Ver «Cambio y reversa» en `docs/migracion-cloudflare.md`.
+
+Entre dos versiones que ya incluyen `BaseSG` y la misma migración, el rollback de Wrangler sí sirve. Guarde el ID de versión antes de cada despliegue.
+
+Las migraciones de datos no se revierten automáticamente: crear una nueva migración correctiva compatible. Si hay pérdida de datos, restaurar el respaldo en una base aislada, comprobar integridad y decidir la recuperación antes de tocar producción.
 
 ## Referencias técnicas consultadas
 - [OpenNext: configuración para Cloudflare](https://opennext.js.org/cloudflare/get-started)

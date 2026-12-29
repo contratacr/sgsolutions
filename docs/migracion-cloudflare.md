@@ -43,17 +43,72 @@ La fuente de verdad del comportamiento es `supabase/migrations/` (gana la últim
 
 ## Cambio y reversa
 
-`SG_DATOS=supabase|cloudflare` elige el origen. Supabase queda intacto hasta que el nuevo sistema lleve un tiempo estable; borrarlo requiere aprobación expresa del usuario.
+Dos variables, leídas por el servidor:
 
-1. Catálogo en R2 (corta el consumo).
-2. Núcleo, funciones, cuentas y archivos, con la bandera en `supabase`.
-3. Importación de prueba a un `BaseSG` de ensayo y comparación completa.
-4. Ventana corta sin escrituras: importación final, comparación, cambio de bandera.
-5. Los 5 administradores crean contraseña nueva y registran de nuevo el doble factor.
+- `SG_DATOS=supabase|cloudflare` elige el origen (sin definir: Supabase).
+- `SG_PAUSA=1` cierra compras, asesorías, solicitudes, soporte, cuentas, panel y medición; la tienda se sigue viendo con un aviso ES/EN. El cierre está en `src/lib/pausa-web.ts`, que `worker.mjs` llama antes que a Next y que solo deja pasar una lista corta: lo nuevo nace cerrado. Con la base nueva hay una segunda barrera en `datos/objeto-operacion.ts`.
+
+| En pausa | Con Supabase | Con la base nueva |
+| --- | --- | --- |
+| Ver la tienda, los pedidos por enlace y el panel | Sí | Sí |
+| Comprar, solicitar, cambiar algo en el panel | No | No |
+| Retorno y conciliación de tarjetas ya iniciadas | **Sí**, para que terminen antes de copiar | No; se concilian al reabrir |
+| Entrar | Solo el panel | Solo administradores: contraseña nueva, ingreso y doble factor |
+| Conversiones de Meta, estadísticas y Eurocomp | No; las conversiones pendientes salen al reabrir | No |
+
+**El punto de no retorno es reabrir las ventas con la base nueva** (quitar `SG_PAUSA` con `SG_DATOS=cloudflare`). Antes de eso Supabase tiene todo, porque la pausa no deja escribir nada del negocio en la base nueva, y se vuelve sin pérdida. Después habría ventas que Supabase no conoce. No existe un paso inverso de los datos; no cambie `SG_DATOS` a `supabase` después de reabrir. Supabase queda intacto hasta que el nuevo sistema lleve un tiempo estable; borrarlo requiere aprobación expresa del usuario.
+
+`npm run test:cambio` recorre esta guía completa con el Worker compilado y los servicios simulados.
+
+### Días antes
+
+1. Buckets privados `sg-archivos` y `sg-archivos-preview` creados, sin dominio público. Código publicado con `SG_DATOS` sin definir: el sitio sigue igual.
+2. Secretos (`npx wrangler secret put NOMBRE`): `SG_CUENTAS_LLAVE`, `SG_FIRMA_LLAVE`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `EUROCOMP_SYNC_ACTIVA=1` y los de Brevo que ya existen. Guarde copia de las dos llaves en el gestor de contraseñas. `SG_PAUSA` y `SG_DATOS` también se ponen como secretos: las variables puestas en el tablero se pierden al publicar.
+3. Orden `estado`. `configuracion.faltan` debe ser `[]` y las variables de Google y Brevo, `valida`. Nunca muestra valores.
+4. Ensayo: orden `importar` con el sitio abierto. Mida cuánto tarda y revise el informe. `urlsSupabase` dice cuántas direcciones de `supabase.co` quedan dentro de textos y en qué tablas: corríjalas en el panel antes del cambio, porque dejarán de abrir cuando se borre Supabase.
+5. Los administradores deben tener el correo confirmado y poder abrirlo ese día.
+6. Tenga lista y probada la rama `reversa-durable` (ver «Volver atrás» en `docs/03-cuentas-y-operacion.md`).
+
+### El día del cambio
+
+Cada orden usa un `id` nuevo. Tras cambiar un secreto, espere un minuto y confirme con una orden `estado` que `banderas` muestra lo esperado.
+
+| # | Acción | Comprobación para seguir |
+| --- | --- | --- |
+| 1 | Desactivar el flujo `eurocomp.yml` en GitHub y esperar a que no haya uno corriendo (escribe directo en Supabase; la pausa no lo alcanza) | Sin ejecuciones activas |
+| 2 | `SG_PAUSA` = `1` | Aviso en `/` en los dos idiomas; un intento de compra no avanza |
+| 3 | Esperar al menos 30 minutos | En Panel → Pedidos → Tarjeta, ningún pago reciente en curso. Un intento abandonado no impide seguir: se vuelve a consultar al reabrir |
+| 4 | En el editor SQL de Supabase: `select sequencename,last_value from pg_sequences where schemaname='public';` | Resultado anotado |
+| 5 | Orden `importar` con `"secuencias":{…}` del paso 4 (se suma un margen de 100) | `resultado: "lista"` y 0 diferencias |
+| 6 | Orden `comparar` | `resultado: "iguales"` |
+| 7 | `SG_DATOS` = `cloudflare` | El sitio dice «Estamos actualizando el sitio»: la base aún no está activa. Dura hasta el paso 8 |
+| 8 | Orden `activar`, antes de 2 horas del paso 5. Vuelve a comparar con Supabase antes de activar. Puede subirla antes del paso 7 para acortar la espera | `resultado: "activa"`; la tienda carga con precios y fotos |
+| 9 | Primera persona administradora: `/cuenta` → «¿Olvidó su contraseña?» → contraseña nueva. Orden `permitir-factor` con su uuid. Entrar en `/admin` y registrar el doble factor (30 minutos) | Ve el panel |
+| 10 | Revisar en pausa: catálogo, un producto, una foto, un pedido anterior por su enlace y en el panel, usuarios, estadísticas | Todo coincide con lo conocido |
+| 11 | **Decidir.** Si algo no convence, vuelva a Supabase (abajo). Si todo está bien, borrar `SG_PAUSA`: `npx wrangler secret delete SG_PAUSA` | Punto de no retorno |
+| 12 | Una compra real pequeña por SINPE y otra con tarjeta | Correos, panel y número de pedido nuevo |
+| 13 | Tras el minuto 7 de la hora siguiente, revisar `sg-respaldos` | Existe `origen/cloudflare-…` y la carpeta del día. Si había una de Supabase, la nueva termina en `-cloudflare` |
+| 14 | Minuto 17: sincronización de Eurocomp. Los demás administradores crean su contraseña; se les autoriza el doble factor desde Usuarios | Catálogo con fecha nueva |
+
+### Volver a Supabase antes de reabrir (pasos 2 a 11)
+
+1. Borrar `SG_DATOS` (o ponerlo en `supabase`) **y solo después** borrar `SG_PAUSA`. En el orden contrario se reabriría con la base nueva.
+2. Reactivar `eurocomp.yml`.
+3. Comprobar una compra. Las sesiones y contraseñas anteriores siguen sirviendo; las creadas en el paso 9 no pasan a Supabase.
+
+Otro día se empieza de nuevo desde el paso 1: la base puede volver a copiarse mientras nunca se haya abierto, y los administradores repiten el paso 9.
+
+### Recuperar después de reabrir
+
+- **Falla del código:** publicar una versión corregida o anterior que conserve `BaseSG` y lea la base nueva. Con `SG_PAUSA=1` se detienen las ventas mientras tanto. La rama `reversa-durable` ya no sirve en este punto: lee Supabase.
+- **Datos dañados o borrados:** poner `SG_PAUSA=1` y usar la recuperación a un punto en el tiempo de Durable Objects (30 días, `getBookmarkForTime` y `onNextSessionRestoreBookmark`). **Pendiente:** no hay todavía una orden que la ejecute; requiere publicar una versión que llame a esas funciones.
+- **Base perdida:** restaurar la copia diaria de R2 (`docs/respaldos.md`). Se pierde lo ocurrido desde esa copia, y todos crean contraseña y doble factor de nuevo.
 
 ## Cuentas (`datos/cuentas/`)
 
 `src/lib/datos/cuenta-cliente.ts` ofrece `crearAuth` (equivale a `cliente.auth`) y `crearAuthAdmin` (equivale a `clienteGestionUsuarios()`). La aplicación los recibe desde `src/lib/datos/servidor.ts`. La IP de los límites sale solo de `cf-connecting-ip`, que Cloudflare siempre reescribe.
+
+Las contraseñas no se importan. Ante una credencial incorrecta, `/cuenta` y `/admin` explican a cualquiera, exista o no el correo, cómo crear una nueva.
 
 Administradores importados: crean su contraseña con «¿Olvidó su contraseña?» en `/cuenta` y luego entran por `/admin`. A la primera persona se le abre el alta del doble factor con la orden `permitir-factor`; a las demás, otro administrador desde Usuarios → Administrar → «Autorizar la configuración».
 
@@ -68,7 +123,7 @@ Pruebas: `node --import tsx --test tests/datos/cuentas-*.mjs`.
 ## Archivos, importación y operación
 
 - `src/lib/datos/archivos.ts`: `crearArchivos({r2,datos,identidad,registro})` tiene la forma de `supabase.storage` (`upload`, `download`, `remove`, `getPublicUrl`; `createSignedUrl` responde 501: la ruta del panel entrega el archivo con `download`). Las fotos públicas se sirven en `/imagenes/subidas/{ruta}` desde `worker.mjs`.
-- `datos/objeto-operacion.ts` es la clase que se publica. Fases: `vacia` → `importando` (la app recibe 503) → `lista` → `activa` (marcada con la primera llamada de la app bajo `SG_DATOS=cloudflare`; no se reimporta).
+- `datos/objeto-operacion.ts` es la clase que se publica. Fases: `vacia` → `importando` → `lista` → `activa`. Con `SG_DATOS=cloudflare` solo sirve una base `activa`; las demás responden 503 y nunca se activan solas. `abierta` se anota con la primera llamada sin pausa: desde ahí no se reimporta.
 - Órdenes: el cron de 15 minutos lee `sg-archivos/_operacion/orden.json`:
 
 ```sh
@@ -77,16 +132,27 @@ npx wrangler r2 object put sg-archivos/_operacion/orden.json --file orden.json -
 npx wrangler r2 object get sg-archivos/_operacion/estado.json --pipe --remote
 ```
 
-`accion`: `estado`, `importar`, `comparar`, `restaurar` o `permitir-factor` (`{"id":"f-1","accion":"permitir-factor","usuario":"<uuid>"}`: abre 30 minutos, por un solo uso, el alta del doble factor de ese administrador). La importación rechaza administradores sin correo confirmado. Cada `id` se ejecuta una sola vez. Una importación grande se reparte en varias ejecuciones. El informe solo lleva tabla, llave abreviada y columna.
+Cada `id` se ejecuta una sola vez y deja `_operacion/resultados/<id>.json`. Si el estado no permite ejecutarla, la orden **no se gasta**: `estado.json` dice qué falta en `espera` y se prueba de nuevo cada 15 minutos, hasta 24 horas. Para cambiar de idea basta subir otra. Una importación grande se reparte en varias ejecuciones. Los informes solo llevan tabla, llave abreviada y columna.
 
-Secuencias: la API de Supabase no las entrega. Antes del cambio, ejecutar en el editor SQL `select sequencename,last_value from pg_sequences where schemaname='public';` y enviar el resultado en la orden: `"secuencias":{"asesoria_numero_seq":123,...}`. Sin eso, un número de una fila ya borrada podría repetirse.
+| `accion` | Hace | Espera si |
+| --- | --- | --- |
+| `estado` | Fase, conteos, banderas y configuración (`valida`, `formato` o `ausente`) | — |
+| `importar` | Vacía la base y copia todo de Supabase. Rechaza administradores sin correo confirmado | Ya se abrió (`BASE_ACTIVA`), o está activa y en servicio sin pausa |
+| `comparar` | Compara con Supabase por bloques, sin escribir | No hay copia completa |
+| `activar` | Compara de nuevo y pone la base a servir, con versión nueva del catálogo | Falta la pausa, `SG_DATOS=cloudflare`, la copia `lista` con 0 diferencias y de menos de 2 horas, o una llave indispensable |
+| `permitir-factor` | `"usuario":"<uuid>"`: abre 30 minutos, por un solo uso, el alta del doble factor de ese administrador | Se está importando |
+| `restaurar` | Carga una copia de R2; ver `docs/respaldos.md` | Con la base nueva, falta la pausa |
+
+Si `activar` encuentra diferencias termina con `diferencias` y no activa: hay que importar otra vez, sin volver a Supabase.
+
+Secuencias: la API de Supabase no las entrega; por eso se envía `last_value` en la orden (`"secuencias":{"asesoria_numero_seq":123,…}`). Cada una queda en lo más alto entre ese valor y las filas, más 100.
 
 ### Configuración de `wrangler.jsonc`
 
-Ya está declarada, salvo `limits`, que sigue pendiente de decidir:
+Ya está declarada, salvo `limits`, que **no está en `wrangler.jsonc`**: requiere el plan de pago y conviene decidirlo con el tiempo de CPU del ensayo de importación:
 
 ```jsonc
-"r2_buckets": [{"binding":"RESPALDOS","bucket_name":"sg-respaldos"},{"binding":"ARCHIVOS","bucket_name":"sg-archivos"}],
+"r2_buckets": [{"binding":"RESPALDOS","bucket_name":"sg-respaldos"},{"binding":"DATOS","bucket_name":"sg-datos"},{"binding":"ARCHIVOS","bucket_name":"sg-archivos"}],
 "durable_objects": {"bindings":[{"name":"BASE_SG","class_name":"BaseSG"}]},
 "migrations": [{"tag":"v1","new_sqlite_classes":["BaseSG"]}],
 "triggers": {"crons": ["*/15 * * * *", "7 * * * *", "17 * * * *"]},
@@ -94,8 +160,6 @@ Ya está declarada, salvo `limits`, que sigue pendiente de decidir:
 ```
 
 La clase se exporta desde `datos/objeto-operacion` (no desde `datos/objeto`); la migración de Durable Objects se declara una sola vez.
-
-Antes de publicar: crear los buckets privados `sg-archivos` y `sg-archivos-preview` (sin dominio público). Además, variables `SG_DATOS` y `EUROCOMP_SYNC_ACTIVA=1`, y al pasar a `cloudflare` desactivar `eurocomp.yml`.
 
 ## La aplicación
 
