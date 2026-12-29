@@ -1,5 +1,5 @@
 /** Mensajes públicos: nunca devolver detalles internos ni revelar si un correo existe. */
-export type ErrorCuenta = 'error' | 'credenciales' | 'confirmarCorreo' | 'limiteIntentos' | 'conexion' | 'claveDebil' | 'claveRepetida' | 'sesionVencida' | 'noDisponible' | 'correoInvalido' | 'cuentaBloqueada';
+export type ErrorCuenta = 'error' | 'credenciales' | 'credencialesClaveNueva' | 'confirmarCorreo' | 'limiteIntentos' | 'conexion' | 'claveDebil' | 'claveRepetida' | 'sesionVencida' | 'noDisponible' | 'correoInvalido' | 'cuentaBloqueada';
 export function errorCuenta(error: {code?:string;status?:number;name?:string}, login=false): ErrorCuenta {
   if(error.status===429 || ['over_request_rate_limit','over_email_send_rate_limit','email_send_rate_limit','over_sms_send_rate_limit'].includes(error.code??'')) return 'limiteIntentos';
   if(error.code==='user_banned')return 'cuentaBloqueada';

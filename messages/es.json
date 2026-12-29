@@ -34,6 +34,7 @@
     "correo": "asesor@sgsolutionscr.com"
   },
   "Navegacion": {
+    "avisoPausa": "Estamos en mantenimiento. Puede ver la tienda, pero las compras, las solicitudes y los cambios en su cuenta estarán disponibles más tarde.",
     "soporte": "Soporte",
     "empresas": "Empresas",
     "nuevaPestana": "Se abre en una pestaña nueva",
@@ -115,6 +116,7 @@
     "enviarRecuperacion": "Enviar enlace de recuperación",
     "reenviarConfirmacion": "Reenviar confirmación de correo",
     "credenciales": "El correo o la contraseña no son correctos.",
+    "credencialesClaveNueva": "El correo o la contraseña no son correctos. Renovamos el sistema de cuentas: si no ha creado una contraseña nueva, hágalo con «¿Olvidó su contraseña?».",
     "confirmarCorreo": "Confirme su correo antes de iniciar sesión. Puede solicitar otro enlace de confirmación.",
     "clavesDistintas": "Las contraseñas no coinciden.",
     "claveCorta": "La contraseña debe tener entre 8 y 128 caracteres.",
@@ -401,6 +403,8 @@
     "entrar": "Ingresar",
     "entrando": "Ingresando…",
     "noDisponible": "El acceso del equipo todavía no está habilitado.",
+    "errorClaveNueva": "No pudimos iniciar sesión. Renovamos el sistema de cuentas: si no ha creado una contraseña nueva, abra «Mi cuenta», use «¿Olvidó su contraseña?» y vuelva a ingresar aquí.",
+    "irCuenta": "Ir a Mi cuenta",
     "error": "No pudimos iniciar sesión. Revise sus datos o contacte al administrador.",
     "sinPermiso": "Su cuenta no tiene acceso activo al equipo.",
     "validacion": "Ingrese un correo válido y su contraseña.",

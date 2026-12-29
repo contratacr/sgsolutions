@@ -4,6 +4,7 @@ import {conservarExclusionAdministrativa,guardarNavegadorAdministrativo} from '@
 import { z } from 'zod';
 import { redirect } from 'next/navigation';
 import { crearClienteServidor } from '@/lib/supabase/servidor';
+import {usaCloudflare} from '@/lib/datos/origen';
 import {adminLocalDisponible,iniciarLocal,salirLocal,sesionLocal} from '@/lib/admin-local';
 
 export async function iniciarSesion(_estado: string, datos: FormData): Promise<string> {
@@ -16,7 +17,8 @@ export async function iniciarSesion(_estado: string, datos: FormData): Promise<s
   const cliente = await crearClienteServidor();
   if (!cliente) return 'noDisponible';
   const {error} = await cliente.auth.signInWithPassword({email: validado.data.correo, password: validado.data.clave});
-  if (error) return 'error';
+  // Aviso general para cuentas importadas sin contraseña: igual para cualquier correo.
+  if (error) return usaCloudflare()&&'code' in error&&error.code==='invalid_credentials'?'errorClaveNueva':'error';
   const permiso=await cliente.rpc('es_administrador_identificado');
   if(permiso.error)return 'error';
   if(permiso.data!==true)return 'sinPermiso';
