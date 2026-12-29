@@ -1,7 +1,7 @@
 // Operación de BaseSG: estado de la importación, carga por lotes, exportación para el respaldo y registro de archivos.
 // Solo la llaman el Worker (cron y archivos) por RPC; nada de esto se alcanza con from() ni rpc().
 // Fases: vacia → importando (nadie lee) → lista (ensayo o esperando el cambio) → activa (ya no se reimporta).
-import {operacionesCuentas} from './cuentas/operaciones';
+import {operacionesCuentas,permitirAltaFactor} from './cuentas/operaciones';
 import {insertarVarias,leerRegistros} from './escritura';
 import {tablas,type Fila,type Migracion} from './esquema';
 import type {Base,Respuesta} from './motor';
@@ -53,7 +53,7 @@ const operaciones={
  iniciar(ctx:Contexto,a:{id:string;reemplazarActiva?:boolean}){
   if(estadoDe(ctx).fase==='activa'&&!a.reemplazarActiva)throw error('BASE_ACTIVA');
   for(const t of [...ORDEN_TABLAS].reverse())ctx.sql.exec(`delete from ${t}`);
-  for(const t of ['_sg_partes','_sg_archivos','historial_roles_clientes','auth_intentos','auth_usos','auth_sessions','auth_enlaces','auth_registros','auth_mfa_factors','auth_identities','auth_users'])ctx.sql.exec(`delete from ${t}`);
+  for(const t of ['_sg_partes','_sg_archivos','historial_roles_clientes','auth_intentos','auth_usos','auth_sessions','auth_enlaces','auth_registros','auth_altas_factor','auth_mfa_factors','auth_identities','auth_users'])ctx.sql.exec(`delete from ${t}`);
   guardar(ctx,'estado',{fase:'importando',id:a.id,avance:{}});
  },
  cuentas(ctx:Contexto,a:{id:string;usuarios:unknown[];identidades:unknown[];avance?:unknown}){
@@ -94,6 +94,8 @@ const operaciones={
    identidades:ctx.sql.exec<{sub:string;email:string|null;created_at:string}>('select sub,email,created_at from auth_identities where user_id=? order by sub',u.id).toArray()}));
  },
  exportar_historial(ctx:Contexto){return ctx.sql.exec('select id,usuario_id,rol_anterior,rol_nuevo,asignado_por,creado_en from historial_roles_clientes order by id').toArray();},
+ /** Abre 30 minutos, por un solo uso, el alta del primer factor de un administrador (tras importar no hay otro que pueda). */
+ permitir_factor(ctx:Contexto,a:{usuario:string}){if(estadoDe(ctx).fase==='importando')throw error('BASE_EN_IMPORTACION');permitirAltaFactor(ctx,{usuario:a.usuario});return true;},
  archivo_registrar(ctx:Contexto,a:{bucket:string;ruta:string;bytes:number;tipo:string}){ctx.sql.exec('insert or replace into _sg_archivos values(?,?,?,?)',a.bucket,a.ruta,a.bytes,a.tipo);},
  archivo_olvidar(ctx:Contexto,a:{bucket:string;rutas:string[]}){for(const r of a.rutas)ctx.sql.exec('delete from _sg_archivos where bucket=? and ruta=?',a.bucket,r);}
 };

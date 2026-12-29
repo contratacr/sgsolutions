@@ -85,19 +85,23 @@ try{
  assert.match(await (await r2.get('_operacion/resultados/tarde.json')).text(),/BASE_ACTIVA/);assert.equal(s.datos.pedidas.length,0);
  console.log('Base activa: la orden de importar se rechaza.');
 }finally{await activa.dispose();await s.cerrar();}
-// Orden del permiso de doble factor: valida el uuid y no escribe datos personales.
+// Orden del permiso de doble factor sobre la base real: valida el uuid, abre un solo permiso y no escribe datos personales.
 {
- const {atenderOrden,OPERACION_PERMISO_FACTOR}=await import('../../datos/ordenes');
- const llamadas=[],guardado=new Map();
+ const {atenderOrden}=await import('../../datos/ordenes'),{operar,migracionesOperacion}=await import('../../datos/operacion');
+ const {migraciones}=await import('../../datos/esquema'),{migracionesCuentas}=await import('../../datos/cuentas');
+ const {transporteLocal}=await import('../../src/lib/datos/local');
+ const local=transporteLocal(':memory:',[...migraciones,...migracionesCuentas,...migracionesOperacion]),guardado=new Map();
  const r2={get:async k=>guardado.has(k)?{text:async()=>guardado.get(k)}:null,head:async k=>guardado.has(k)?{}:null,put:async(k,v)=>void guardado.set(k,v),delete:async k=>void guardado.delete(k)};
- const env={ARCHIVOS:r2,BASE_SG:{idFromName:()=>1,get:()=>({operar:async()=>true,cuentas:async(n,a)=>{llamadas.push([n,a]);}})}};
- const usuario='00000000-0000-4000-8000-000000000001';
- guardado.set('_operacion/orden.json',JSON.stringify({id:'f-1',accion:'permitir-factor',usuario}));
- assert.equal(await atenderOrden(env),'hecho');
- assert.deepEqual(llamadas,[[OPERACION_PERMISO_FACTOR,{usuario,segundos:1800}]]);
- assert.doesNotMatch(guardado.get('_operacion/resultados/f-1.json'),new RegExp(usuario));
- guardado.set('_operacion/orden.json',JSON.stringify({id:'f-2',accion:'permitir-factor',usuario:'admin@ejemplo.test'}));
- assert.equal(await atenderOrden(env),'rechazada');assert.equal(llamadas.length,1);
- assert.doesNotMatch(guardado.get('_operacion/resultados/f-2.json'),/ejemplo/);
- console.log('Permiso de doble factor: punto de llamada aprobado (la operación la aporta datos/cuentas).');
+ const env={ARCHIVOS:r2,BASE_SG:{idFromName:()=>1,get:()=>({operar:async(n,a)=>operar(local.base,n,a)})}};
+ const admin='00000000-0000-4000-8000-000000000001',cliente='00000000-0000-4000-8000-000000000002',sql=local.base.sql;
+ for(const u of [admin,cliente])sql.exec('insert into auth_users(id,email,email_confirmed_at,created_at) values(?,?,?,?)',u,u.slice(-1)+'@ejemplo.test',...Array(2).fill('2026-12-01T00:00:00.000000+00:00'));
+ sql.exec("insert into perfiles(id,nombre,rol,activo,creado_en) values(?,'Prueba','administrador',1,'2026-12-01T00:00:00.000000+00:00')",admin);
+ const permisos=()=>sql.exec('select user_id from auth_altas_factor').toArray().map(f=>f.user_id);
+ const pedir=async(id,usuario)=>{guardado.set('_operacion/orden.json',JSON.stringify({id,accion:'permitir-factor',usuario}));return atenderOrden(env);};
+ assert.equal(await pedir('f-1',admin),'hecho');assert.deepEqual(permisos(),[admin]);
+ assert.doesNotMatch(guardado.get('_operacion/resultados/f-1.json'),new RegExp(admin+'|ejemplo'));
+ assert.equal(await pedir('f-2','admin@ejemplo.test'),'rechazada');assert.doesNotMatch(guardado.get('_operacion/resultados/f-2.json'),/ejemplo/);
+ assert.equal(await pedir('f-3',cliente),'rechazada');assert.match(guardado.get('_operacion/resultados/f-3.json'),/USUARIO_NO_EXISTE/);
+ assert.deepEqual(permisos(),[admin]);local.cerrar();
+ console.log('Permiso de doble factor: solo administradores, por uuid y sin datos personales.');
 }
