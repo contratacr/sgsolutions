@@ -5,13 +5,15 @@ import {respaldarConAviso} from './respaldo/respaldo.mjs';
 import {sincronizarEurocomp} from './datos/eurocomp-programado';
 import {atenderOrden} from './datos/ordenes';
 import {servirImagenPublica} from './src/lib/datos/archivos';
+import {responderPausa} from './src/lib/pausa-web';
+import {node as accionesServidor} from './.next/server/server-reference-manifest.json';
 export * from './.open-next/worker.js';
 export {BaseSG} from './datos/objeto-operacion';
 const CRON_RESPALDO='7 * * * *';
 const CRON_EUROCOMP='17 * * * *';
 const aplicacion = {
  async fetch(request,env,ctx){
-  return await servirImagenPublica(request,env.ARCHIVOS)??worker.fetch(request,env,ctx);
+  return responderPausa(request,env,accionesServidor)??await servirImagenPublica(request,env.ARCHIVOS)??worker.fetch(request,env,ctx);
  },
  scheduled(event,env,ctx){
   if(event.cron===CRON_EUROCOMP){
