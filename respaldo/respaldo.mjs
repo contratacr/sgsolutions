@@ -9,10 +9,20 @@ const PAGINA=1000;
 export async function respaldar(env,{ahora=new Date(),clave=CLAVE_PUBLICA,pedir=fetch}={}){
   const bucket=env.RESPALDOS,base=env.SUPABASE_URL,llave=env.SUPABASE_SERVICE_ROLE_KEY,propio=env.SG_DATOS==='cloudflare';
   if(!bucket||(propio?!env.BASE_SG||!env.ARCHIVOS:!base||!llave))throw new Error('CONFIGURACION');
-  const fecha=ahora.toISOString().slice(0,10),carpeta=`base/${fecha}`;
-  if(await bucket.head(`${carpeta}/manifiesto.cifrado`))return 'ya-hecho';
+  const fecha=ahora.toISOString().slice(0,10),hecho=async c=>Boolean(await bucket.head(`${c}/manifiesto.cifrado`));
+  let carpeta=`base/${fecha}`,primera=null;
+  if(propio){
+    const estado=await env.BASE_SG.get(env.BASE_SG.idFromName('principal')).operar('estado');
+    // Una importación a medias no es un respaldo válido; una base sin activar todavía no sirve la tienda.
+    if(estado.fase==='importando')throw new Error('BASE_EN_IMPORTACION');
+    if(estado.fase!=='activa')return 'sin-activar';
+    // La primera copia tras activar sale de inmediato, aunque el día ya tenga la de Supabase (que se conserva).
+    const marca=`origen/cloudflare-${estado.activada}`;
+    if(!await bucket.head(marca)){primera=marca;if(await hecho(carpeta))carpeta+='-cloudflare';}
+  }
+  if(!primera&&await hecho(carpeta))return 'ya-hecho';
   // Se copia a partir de las 3 a. m. de Costa Rica; la primera vez, de inmediato.
-  if(ahora.getUTCHours()<9&&(await bucket.list({prefix:'base/',limit:1})).objects.length)return 'esperando';
+  if(!primera&&ahora.getUTCHours()<9&&(await bucket.list({prefix:'base/',limit:1})).objects.length)return 'esperando';
 
   async function api(ruta,opciones={}){
     const respuesta=await pedir(`${base}/${ruta}`,{...opciones,headers:{apikey:llave,Authorization:`Bearer ${llave}`,'Content-Type':'application/json',...opciones.headers},signal:AbortSignal.timeout(60_000)});
@@ -24,6 +34,7 @@ export async function respaldar(env,{ahora=new Date(),clave=CLAVE_PUBLICA,pedir=
   if(propio){
     await respaldarDatos(env,{bucket,carpeta,guardar,manifiesto});
     await guardar(`${carpeta}/manifiesto.cifrado`,JSON.stringify(manifiesto));
+    if(primera)await bucket.put(primera,fecha);
     return 'hecho';
   }
 

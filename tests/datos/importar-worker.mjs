@@ -9,7 +9,7 @@ import {sembrar,supabaseSimulado} from './importar-ayuda.mjs';
 
 // worker.mjs real; solo se sustituye la aplicación de OpenNext.
 const {outputFiles:[codigo]}=await build({entryPoints:[new URL('../../worker.mjs',import.meta.url).pathname],bundle:true,write:false,format:'esm',target:'es2022',conditions:['workerd','worker','browser'],
- external:['cloudflare:workers','node:*'],logLevel:'error',plugins:[{name:'sin-app',setup(b){b.onResolve({filter:/\.open-next/},()=>({path:'app',namespace:'app'}));b.onLoad({filter:/.*/,namespace:'app'},()=>({contents:'export default {fetch:async()=>new Response("app",{status:418})}'}));}}]});
+ external:['cloudflare:workers','node:*'],logLevel:'error',plugins:[{name:'sin-app',setup(b){b.onResolve({filter:/\.open-next/},()=>({path:'app',namespace:'app'}));b.onResolve({filter:/server-reference-manifest/},()=>({path:'acciones',namespace:'acciones'}));b.onLoad({filter:/.*/,namespace:'acciones'},()=>({contents:'export const node={}'}));b.onLoad({filter:/.*/,namespace:'app'},()=>({contents:'export default {fetch:async()=>new Response("app",{status:418})}'}));}}]});
 const sonda=`import w,{BaseSG} from './w.js';export {BaseSG};export default {async fetch(req,env,ctx){
  const u=new URL(req.url);
  if(u.pathname==='/__cron'){const tareas=[];w.scheduled({cron:u.searchParams.get('c')},env,{waitUntil:p=>tareas.push(p)});await Promise.all(tareas);return new Response('ok');}
@@ -48,7 +48,13 @@ try{
  const {respaldar}=await import('../../respaldo/respaldo.mjs');
  const respaldos=await mf.getR2Bucket('RESPALDOS'),namespace=await mf.getDurableObjectNamespace('BASE_SG');
  const env={SG_DATOS:'cloudflare',RESPALDOS:respaldos,ARCHIVOS:r2,BASE_SG:namespace};
- assert.equal(await respaldar(env,{ahora:new Date('2026-12-30T10:00:00Z'),clave:publicKey.toString('base64'),pedir:()=>{throw new Error('sin red');}}),'hecho');
+ const copiar=(hora='10:00')=>respaldar(env,{ahora:new Date(`2026-12-30T${hora}:00Z`),clave:publicKey.toString('base64'),pedir:()=>{throw new Error('sin red');}});
+ assert.equal(await copiar(),'sin-activar');await operar('activar');
+ // El día ya tenía la copia de Supabase: la primera tras activar sale aparte y de inmediato; después, una al día como siempre.
+ await respaldos.put('base/2026-12-30/manifiesto.cifrado','de supabase');
+ assert.equal(await copiar('02:00'),'hecho');assert.equal(await copiar('02:10'),'ya-hecho');
+ assert.equal(await (await respaldos.get('base/2026-12-30/manifiesto.cifrado')).text(),'de supabase');assert.ok(await respaldos.head('base/2026-12-30-cloudflare/manifiesto.cifrado'));
+ await respaldos.delete('base/2026-12-30/manifiesto.cifrado');assert.equal(await copiar('02:20'),'esperando');assert.equal(await copiar(),'hecho');
  const claro=async llave=>abrir(Buffer.from(await (await respaldos.get(llave)).arrayBuffer()),privateKey);
  const manifiesto=JSON.parse(await claro('base/2026-12-30/manifiesto.cifrado'));
  assert.equal(manifiesto.tablas.estadisticas_diarias,450);assert.equal(manifiesto.usuarios,2);assert.equal(manifiesto.archivos.length,4);
@@ -76,15 +82,41 @@ try{
  console.log('Worker completo: orden privada, importación, comparación, ruta pública, respaldo y restauración aprobados.');
 }finally{await mf.dispose();}
 
-// Con SG_DATOS=cloudflare una orden de importar se rechaza sin tocar nada.
-const activa=crear({SG_DATOS:'cloudflare'});
-try{
- const r2=await activa.getR2Bucket('ARCHIVOS');s.datos.pedidas.length=0;
- await r2.put('_operacion/orden.json','{"id":"tarde","accion":"importar"}');
- await activa.dispatchFetch('http://local/__cron?c=*/15+*+*+*+*');
- assert.match(await (await r2.get('_operacion/resultados/tarde.json')).text(),/BASE_ACTIVA/);assert.equal(s.datos.pedidas.length,0);
- console.log('Base activa: la orden de importar se rechaza.');
-}finally{await activa.dispose();await s.cerrar();}
+// El cambio por órdenes: cada una espera el estado que necesita, sin gastarse, y la base se corrige sin volver a supabase.
+{
+ const {atenderOrden}=await import('../../datos/ordenes'),{abrirR2,baseLocal}=await import('./importar-ayuda.mjs');
+ const {r2,cerrar}=await abrirR2(),b=baseLocal();sembrar(s);
+ const llaves={SG_CUENTAS_LLAVE:Buffer.alloc(32,1).toString('base64'),SG_FIRMA_LLAVE:'f'.repeat(32),PEDIDOS_ORIGEN_PUBLICO:'https://ejemplo.test'};
+ const env={...s.env,ARCHIVOS:r2,BASE_SG:{idFromName:()=>1,get:()=>b}},leer=async k=>JSON.parse(await (await r2.get('_operacion/'+k)).text());
+ const subir=o=>r2.put('_operacion/orden.json',JSON.stringify(o)),queda=async()=>Boolean(await r2.head('_operacion/orden.json'));
+ const espera=async(extra,codigo)=>{assert.equal(await atenderOrden({...env,...extra}),'en-espera');assert.equal((await leer('estado.json')).espera,codigo);assert.ok(await queda(),'la orden se conserva');};
+ const CF={SG_DATOS:'cloudflare'},P={SG_PAUSA:'1'};
+ await subir({id:'a-1',accion:'activar'});
+ await espera(CF,'PAUSA_REQUERIDA');await espera(P,'SG_DATOS_REQUERIDA');await espera({...CF,...P},'BASE_NO_LISTA');
+ // Bandera adelantada con la base vacía: se importa sin regresar a supabase.
+ await subir({id:'i-1',accion:'importar',permitirDiferencias:true});s.datos.extra={tabla_nueva:[{a:1}]};
+ while(await queda())await atenderOrden({...env,...CF,...P});assert.equal((await leer('resultados/i-1.json')).resultado,'diferencias');
+ await subir({id:'a-1',accion:'activar'});await espera({...CF,...P,...llaves},'BASE_CON_DIFERENCIAS');
+ s.datos.extra={};await subir({id:'i-2',accion:'importar'});while(await queda())await atenderOrden({...env,...CF,...P});
+ await subir({id:'a-1',accion:'activar'});await espera({...CF,...P},'CONFIGURACION_INCOMPLETA');
+ const luego=new Date(Date.now()+2*3600_000+1000);
+ assert.equal(await atenderOrden({...env,...CF,...P,...llaves},{ahora:()=>luego}),'en-espera');assert.equal((await leer('estado.json')).espera,'COPIA_VENCIDA');
+ // Un cambio en Supabase después de copiar se detecta al activar.
+ const nombre=s.datos.tablas.perfiles[0].nombre;s.datos.tablas.perfiles[0].nombre='Otro nombre';
+ await atenderOrden({...env,...CF,...P,...llaves});assert.equal((await leer('resultados/a-1.json')).resultado,'diferencias');assert.equal(await b.operar('fase'),'lista');s.datos.tablas.perfiles[0].nombre=nombre;
+ await subir({id:'a-2',accion:'activar'});assert.equal(await atenderOrden({...env,...CF,...P,...llaves}),'hecho');assert.equal((await leer('resultados/a-2.json')).resultado,'activa');
+ // Activa y en servicio: importar espera la pausa; abierta, ni con pausa.
+ await subir({id:'i-3',accion:'importar'});await espera(CF,'PAUSA_REQUERIDA');await b.operar('abrir');await espera({...CF,...P},'BASE_ACTIVA');
+ // Una orden subida mientras corre otra no se pierde, y una olvidada vence.
+ await subir({id:'e-1',accion:'estado'});let cambiada=false;const r2Lento={...Object.fromEntries(['get','head','list','delete'].map(m=>[m,(...a)=>r2[m](...a)])),put:async(k,...a)=>{if(!cambiada&&k.endsWith('e-1.json')){cambiada=true;await subir({id:'e-2',accion:'estado'});}return r2.put(k,...a);}};
+ assert.equal(await atenderOrden({...env,ARCHIVOS:r2Lento}),'hecho');assert.equal((await leer('orden.json')).id,'e-2');
+ assert.equal(await atenderOrden({...env,...llaves,SG_FIRMA_LLAVE:'corta-secreta',BREVO_API_KEY:'valor-privado'}),'hecho');
+ const e2=await leer('resultados/e-2.json');assert.deepEqual([e2.configuracion.variables.SG_CUENTAS_LLAVE,e2.configuracion.variables.SG_FIRMA_LLAVE,e2.configuracion.variables.GOOGLE_CLIENT_ID,e2.configuracion.variables.ARCHIVOS],['valida','formato','ausente','valida']);
+ assert.doesNotMatch(JSON.stringify(e2),/corta-secreta|valor-privado|ejemplo\.test/);
+ await subir({id:'i-4',accion:'importar'});assert.equal(await atenderOrden(env,{ahora:()=>new Date(Date.now()+25*3600_000)}),'vencida');assert.equal(await queda(),false);
+ b.cerrar();await cerrar();await s.cerrar();
+ console.log('Órdenes: esperan su estado, se corrigen sin volver a supabase, no se pisan y vencen.');
+}
 // Orden del permiso de doble factor sobre la base real: valida el uuid, abre un solo permiso y no escribe datos personales.
 {
  const {atenderOrden}=await import('../../datos/ordenes'),{operar,migracionesOperacion}=await import('../../datos/operacion');

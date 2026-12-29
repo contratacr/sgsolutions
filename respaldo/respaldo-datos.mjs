@@ -4,8 +4,6 @@ import {ORDEN_TABLAS} from '../datos/operacion';
 
 export async function respaldarDatos(env,{bucket,carpeta,guardar,manifiesto}){
   const base=env.BASE_SG.get(env.BASE_SG.idFromName('principal'));
-  // Una importación a medias no es un respaldo válido.
-  if(await base.operar('fase')==='importando')throw new Error('BASE_EN_IMPORTACION');
 
   for(const tabla of ORDEN_TABLAS){
     const filas=[];
