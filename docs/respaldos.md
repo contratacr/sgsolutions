@@ -17,7 +17,7 @@ Los archivos borrados en Supabase se conservan en R2; ante una solicitud de elim
 ## Restaurar en BaseSG
 
 1. `node scripts/respaldo/descargar.mjs AAAA-MM-DD .privado/restauracion`
-2. `node scripts/respaldo/subir-restauracion.mjs .privado/restauracion`
+2. `node scripts/respaldo/subir-restauracion.mjs .privado/restauracion`. Sube `completa.json` al final; sin esa marca, `usuarios.json` y todas las tablas, la orden se rechaza sin tocar la base (una copia anterior a una tabla nueva necesita ese archivo con `[]`).
 3. Subir la orden `{"id":"restaurar-AAAAMMDD","accion":"restaurar"}` a `sg-archivos/_operacion/orden.json`. Si la base ya estaba activa o el sitio ya usa `SG_DATOS=cloudflare`, hay que agregar `"confirmar":"REEMPLAZAR-BASE-ACTIVA"`: **reemplaza todos los datos actuales**.
 4. Revisar `_operacion/estado.json`. Al terminar bien se borran las tablas en claro de R2; si falla, bórrelas a mano.
 5. Borrar la carpeta local descargada.

@@ -57,6 +57,16 @@ try{
 
  for(const t of Object.keys(manifiesto.tablas))await r2.put(`_operacion/restauracion/tablas/${t}.json`,await claro(`base/2026-12-30/tablas/${t}.cifrado`));
  await r2.put('_operacion/restauracion/usuarios.json',usuarios);
+ // Subida a medias sobre una base con datos: no se toca nada.
+ const antesDeFallar=await operar('estado');
+ for(let i=0;i<6;i++){await r2.put('_operacion/orden.json','{"id":"a-medias","accion":"restaurar"}');await cron();}
+ assert.match(await (await r2.get('_operacion/resultados/a-medias.json')).text(),/RESTAURACION_INCOMPLETA/);
+ assert.deepEqual(await operar('estado'),antesDeFallar);
+ await r2.put('_operacion/restauracion/completa.json','{}');
+ await r2.delete('_operacion/restauracion/tablas/perfiles.json');
+ for(let i=0;i<6;i++){await r2.put('_operacion/orden.json','{"id":"falta-tabla","accion":"restaurar"}');await cron();}
+ assert.deepEqual(await operar('estado'),antesDeFallar);
+ await r2.put('_operacion/restauracion/tablas/perfiles.json',await claro('base/2026-12-30/tablas/perfiles.cifrado'));
  // La fuente ya no debe hacer falta: cambiarla no afecta a lo restaurado.
  s.datos.tablas={};s.datos.pedidas.length=0;
  const vuelta=await ordenar({id:'restaurar-1',accion:'restaurar'});

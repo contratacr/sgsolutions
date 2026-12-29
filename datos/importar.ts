@@ -29,6 +29,7 @@ function*trozos(filas:Fila[]){
 export async function importar({base,fuente,r2,id,supabaseUrl,secuencias,permitirDiferencias,reemplazarActiva,pasos=400}:OpcionesImportacion):Promise<Resultado>{
  let estado=await base.operar('estado') as Estado;
  if(estado.fase!=='importando'||estado.id!==id){
+  await fuente.comprobar?.();
   await base.operar('iniciar',{id,reemplazarActiva});
   estado={fase:'importando',id,avance:{}};
  }

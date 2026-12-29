@@ -38,6 +38,10 @@ export async function atenderOrden(env:EntornoOrdenes,{pedir=fetch,ahora=()=>new
  try{
   if(accion==='estado'){await terminar({estado:await base.operar('estado')});return 'hecho';}
   if(accion==='comparar'){
+   const marca=`_operacion/intentos/${id}`;
+   const antes=Number(await (await r2.get(marca))?.text()??0);
+   if(antes>=INTENTOS){await terminar({error:'SIN_AVANCE'});return 'fallo';}
+   await r2.put(marca,String(antes+1));
    const informe=await comparar({base,fuente:fuenteSupabase(env,pedir),r2,supabaseUrl:env.SUPABASE_URL});
    await terminar({resultado:informe.iguales?'iguales':'diferencias',informe});return 'hecho';
   }
@@ -52,8 +56,12 @@ export async function atenderOrden(env:EntornoOrdenes,{pedir=fetch,ahora=()=>new
   const restaurar=accion==='restaurar',reemplazar=restaurar&&orden.confirmar==='REEMPLAZAR-BASE-ACTIVA';
   // Importar nunca pisa la base que ya sirve la tienda; restaurar solo con la frase de confirmación.
   if(env.SG_DATOS==='cloudflare'&&!reemplazar){await terminar({error:'BASE_ACTIVA'});return 'rechazada';}
+  // Se anota antes de correr: si el Worker muere (CPU o memoria) no se reintenta para siempre.
+  const marca=`_operacion/intentos/${id}`,previos=Number(await (await r2.get(marca))?.text()??0);
+  if(previos>=INTENTOS){await terminar({error:'SIN_AVANCE'});return 'fallo';}
+  await r2.put(marca,String(previos+1));
   const r=await importar({base,r2,id,pasos,fuente:restaurar?fuenteRestauracion(r2):fuenteSupabase(env,pedir),supabaseUrl:env.SUPABASE_URL,secuencias:orden.secuencias,permitirDiferencias:orden.permitirDiferencias,reemplazarActiva:reemplazar});
-  if(r.resultado==='continua'){await informar({resultado:'continua'});return 'continua';}
+  if(r.resultado==='continua'){await r2.delete(marca);await informar({resultado:'continua'});return 'continua';}
   await terminar({...r});
   // La copia en claro contiene datos personales: se borra al terminar bien.
   if(restaurar&&r.resultado==='lista'){
@@ -64,8 +72,8 @@ export async function atenderOrden(env:EntornoOrdenes,{pedir=fetch,ahora=()=>new
  }catch(error){
   const codigo=codigoSeguro(error),marca=`_operacion/intentos/${id}`;
   console.error('OPERACION_FALLIDA',codigo);
-  const previos=Number(await (await r2.get(marca))?.text()??0)+1;
-  if(previos>=INTENTOS||codigo==='BASE_ACTIVA'){await terminar({error:codigo});return 'fallo';}
+  const previos=Number(await (await r2.get(marca))?.text()??0);
+  if(previos>=INTENTOS||codigo==='BASE_ACTIVA'||codigo==='RESTAURACION_INCOMPLETA'){await terminar({error:codigo});return 'fallo';}
   await r2.put(marca,String(previos));await informar({error:codigo,intento:previos});
   return 'reintentara';
  }finally{await base.operar('liberar',{dueno});}

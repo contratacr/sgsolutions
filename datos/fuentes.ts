@@ -12,6 +12,8 @@ export interface Fuente{
  archivos():Promise<Archivo[]>;
  /** null: los archivos ya están en R2 (restauración). */
  descargar:((archivo:Archivo)=>Promise<ArrayBuffer>)|null;
+ /** Se llama antes de vaciar la base: falla si la fuente está incompleta. */
+ comprobar?():Promise<void>;
  /** Tablas con filas que el esquema de SQLite no conoce. */
  desconocidas():Promise<string[]>;
 }
@@ -83,18 +85,21 @@ export function fuenteSupabase(env:{SUPABASE_URL?:string;SUPABASE_SERVICE_ROLE_K
 
 /** Carpeta en R2 con la salida de scripts/respaldo/descargar.mjs (tablas/*.json y usuarios.json), en claro y temporal. */
 export const CARPETA_RESTAURACION='_operacion/restauracion/';
+/** Lo sube al final subir-restauracion.mjs: sin él la copia está a medias. */
+export const MARCA_RESTAURACION='completa.json';
 export function fuenteRestauracion(r2:R2):Fuente{
  let memoria:{nombre:string;datos:unknown[]}|null=null;
  async function json(nombre:string){
   if(memoria?.nombre===nombre)return memoria.datos;
   const objeto=await r2.get(CARPETA_RESTAURACION+nombre);
   if(!objeto)throw new Error('RESTAURACION_INCOMPLETA');
-  memoria={nombre,datos:JSON.parse(await objeto.text()) as unknown[]};
-  return memoria.datos;
+  let datos:unknown;try{datos=JSON.parse(await objeto.text());}catch{}
+  if(!Array.isArray(datos))throw new Error('RESTAURACION_INCOMPLETA');
+  memoria={nombre,datos};
+  return datos;
  }
  return {
   async filas(tabla,desde,cantidad){
-   if(!await r2.head(`${CARPETA_RESTAURACION}tablas/${tabla}.json`))return [];
    return (await json(`tablas/${tabla}.json`) as Fila[]).slice(desde,desde+cantidad);
   },
   async usuarios(pagina){
@@ -111,6 +116,12 @@ export function fuenteRestauracion(r2:R2):Fuente{
    return lista;
   },
   descargar:null,
+  async comprobar(){
+   if(!await r2.head(CARPETA_RESTAURACION+MARCA_RESTAURACION))throw new Error('RESTAURACION_INCOMPLETA');
+   await json('usuarios.json');
+   // El respaldo escribe también las tablas vacías: deben estar todas.
+   for(const tabla of Object.keys(tablas))await json(`tablas/${tabla}.json`);
+  },
   async desconocidas(){return [];}
  };
 }

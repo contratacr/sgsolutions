@@ -88,7 +88,7 @@ Secuencias: la API de Supabase no las entrega. Antes del cambio, ejecutar en el 
 ```jsonc
 "r2_buckets": [{"binding":"RESPALDOS","bucket_name":"sg-respaldos"},{"binding":"ARCHIVOS","bucket_name":"sg-archivos"}],
 "durable_objects": {"bindings":[{"name":"BASE_SG","class_name":"BaseSG"}]},
-"migrations": [{"tag":"base-sg-1","new_sqlite_classes":["BaseSG"]}],
+"migrations": [{"tag":"v1","new_sqlite_classes":["BaseSG"]}],
 "triggers": {"crons": ["*/15 * * * *", "7 * * * *", "17 * * * *"]},
 "limits": {"cpu_ms": 300000}
 ```
