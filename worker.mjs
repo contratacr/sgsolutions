@@ -1,7 +1,10 @@
 // OpenNext owns HTTP; only the private retry/retention job and the backup are added here.
+import {DurableObject} from 'cloudflare:workers';
 import worker from './.open-next/worker.js';
 import {respaldarConAviso} from './respaldo/respaldo.mjs';
 export * from './.open-next/worker.js';
+/** Versión de regreso: conserva la base de la migración sin usarla. Quitar la clase, su enlace o la migración v1 borraría sus datos. */
+export class BaseSG extends DurableObject{}
 const CRON_RESPALDO='7 * * * *';
 const aplicacion = {
  fetch:worker.fetch,

@@ -13,6 +13,9 @@
   "triggers": {"crons": ["*/15 * * * *", "7 * * * *"]},
   // Copia diaria cifrada de Supabase. Ver docs/respaldos.md.
   "r2_buckets": [{"binding": "RESPALDOS", "bucket_name": "sg-respaldos"}, {"binding": "DATOS", "bucket_name": "sg-datos"}],
+  // Misma clase, enlace y migración que la versión nueva: no quitar ni renombrar, borraría los datos.
+  "durable_objects": {"bindings": [{"name": "BASE_SG", "class_name": "BaseSG"}]},
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["BaseSG"]}],
   "compatibility_date": "2026-09-09",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {"directory": ".open-next/assets", "binding": "ASSETS"},
@@ -25,6 +28,8 @@
   "env": {
     "preview": {
       "name": "sg-preview",
+      "durable_objects": {"bindings": [{"name": "BASE_SG", "class_name": "BaseSG"}]},
+      "migrations": [{"tag": "v1", "new_sqlite_classes": ["BaseSG"]}],
       "services": [{"binding": "WORKER_SELF_REFERENCE", "service": "sg-preview"}],
       "vars": {"SG_ENTORNO": "test"}
     }
