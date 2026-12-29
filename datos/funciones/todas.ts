@@ -4,3 +4,7 @@ import './inventario';
 import './catalogo';
 import './eurocomp';
 import './pedidos';
+import './estadisticas';
+import './visitantes';
+import './publicidad';
+import './soporte';
