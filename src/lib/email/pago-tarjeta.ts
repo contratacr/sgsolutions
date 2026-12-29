@@ -1,14 +1,14 @@
 import {registrarPago} from '../medicion-negocio';
 import 'server-only';
 import {PLAZO_ENTREGA_DIAS_HABILES,textoPlazoEntrega} from '../politicas';
-import type {SupabaseClient} from '@supabase/supabase-js';
+import type {ClienteDatos} from '../datos/cliente';
 import {enviarCorreo} from './send';
 import {empresa} from '../empresa';
 import {numeroPedido} from '../pedidos-manuales';
 import {colones} from '../catalogo-modelo';
 
 /** Reintenta correos pendientes; la reserva atómica evita duplicados por callbacks simultáneos. */
-export async function notificarPagoTarjeta(db:SupabaseClient,id:string){
+export async function notificarPagoTarjeta(db:ClienteDatos,id:string){
  const {data:pedido,error}=await db.from('pedidos_tilopay').select('id,referencia_numero,estado,entorno,total,cliente,articulos').eq('id',id).maybeSingle();
  if(error||pedido?.estado!=='pagado')return;
  await registrarPago('tarjeta',id);

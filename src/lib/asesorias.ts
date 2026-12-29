@@ -2,6 +2,7 @@ import 'server-only';
 import {motivoArchivoValido,enlaceVencido} from './archivo-pedidos';
 import {referenciaPedido} from './referencia-pedido';
 import {createClient} from '@supabase/supabase-js';
+import {elegirServicio} from './datos/servidor';
 import {randomBytes} from 'node:crypto';
 import {mkdir,readFile,writeFile,rename} from 'node:fs/promises';
 import {adminLocalDisponible} from './admin-local';
@@ -11,7 +12,7 @@ const carpeta=process.env.SG_PRUEBAS_INTEGRACION==='1'&&process.env.SG_ENTORNO==
 const archivo=carpeta+'/asesorias.json';
 let cola=Promise.resolve();
 async function localModificar<T>(fn:(filas:SolicitudAsesoria[])=>T){const anterior=cola;let liberar!:()=>void;cola=new Promise<void>(r=>liberar=r);await anterior;try{let filas:SolicitudAsesoria[]=[];try{filas=JSON.parse(await readFile(archivo,'utf8'));}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}const resultado=fn(filas);await mkdir(carpeta,{recursive:true});const tmp=archivo+'.'+randomBytes(8).toString('hex');await writeFile(tmp,JSON.stringify(filas),{mode:0o600});await rename(tmp,archivo);return resultado;}finally{liberar();}}
-function db(){const url=process.env.SUPABASE_URL,clave=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!clave)return null;if(process.env.SG_ENTORNO==='local'&&!['127.0.0.1','localhost','[::1]'].includes(new URL(url).hostname))return null;return createClient(url,clave,{auth:{persistSession:false,autoRefreshToken:false}});}
+function db(){return elegirServicio(()=>{const url=process.env.SUPABASE_URL,clave=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!clave)return null;if(process.env.SG_ENTORNO==='local'&&!['127.0.0.1','localhost','[::1]'].includes(new URL(url).hostname))return null;return createClient(url,clave,{auth:{persistSession:false,autoRefreshToken:false}});});}
 export async function listarAsesorias(){
  const ordenar=(f:SolicitudAsesoria[])=>[...f].sort((a,b)=>Number(b.estado==='solicitada')-Number(a.estado==='solicitada')||(a.estado==='solicitada'?Date.parse(a.creado_en)-Date.parse(b.creado_en):Date.parse(b.creado_en)-Date.parse(a.creado_en)));
  if(await adminLocalDisponible())return localModificar(f=>ordenar(f.filter(x=>!x.eliminado_en&&x.origen!=='tienda')).slice(0,150));

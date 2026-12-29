@@ -21,9 +21,12 @@ export async function leerSoporte(entidad:EntidadSoporte,q:string,archivado:bool
   cliente.from('soporte_tickets').select('id,numero,asunto,equipo_id').eq('archivado',false).order('numero',{ascending:false}).limit(500)
  ]);
  if(resultados.some(r=>r.error))throw new Error('SOPORTE_NO_DISPONIBLE');
+ // Sin tipos generados, igual que el cliente.
+ // eslint-disable-next-line @typescript-eslint/no-explicit-any
+ type Fila=any;
  const [filas,empresas,equipos,tecnicos,tickets]=resultados;
- const ids=(filas.data??[]).map(f=>f.id);
+ const ids=((filas.data??[]) as {id:string}[]).map(f=>f.id);
  const historial=ids.length?await cliente.from('soporte_historial').select('id,entidad,registro_id,accion,fecha,actor').in('registro_id',ids).order('fecha',{ascending:false}).limit(100):{data:[],error:null};
  if(historial.error)throw new Error('SOPORTE_NO_DISPONIBLE');
- return {filas:filas.data??[],total:filas.count??0,empresas:(empresas.data??[]).map(e=>({id:e.id,nombre:e.razon_social})),equipos:(equipos.data??[]).map(e=>({id:e.id,nombre:`${e.nombre} · ${e.numero_serie}`,empresa_id:e.empresa_id})),tecnicos:tecnicos.data??[],tickets:(tickets.data??[]).map(e=>({id:e.id,nombre:`ST-${e.numero} · ${e.asunto}`,equipo_id:e.equipo_id})),historial:(historial.data??[]).map(h=>({id:h.id,entidad:h.entidad,registro_id:h.registro_id,accion:h.accion,fecha:h.fecha,actor_nombre:tecnicos.data?.find(t=>t.id===h.actor)?.nombre??null}))};
+ return {filas:filas.data??[],total:filas.count??0,empresas:((empresas.data??[]) as Fila[]).map(e=>({id:e.id,nombre:e.razon_social})),equipos:((equipos.data??[]) as Fila[]).map(e=>({id:e.id,nombre:`${e.nombre} · ${e.numero_serie}`,empresa_id:e.empresa_id})),tecnicos:tecnicos.data??[],tickets:((tickets.data??[]) as Fila[]).map(e=>({id:e.id,nombre:`ST-${e.numero} · ${e.asunto}`,equipo_id:e.equipo_id})),historial:((historial.data??[]) as Fila[]).map(h=>({id:h.id,entidad:h.entidad,registro_id:h.registro_id,accion:h.accion,fecha:h.fecha,actor_nombre:tecnicos.data?.find((t:{id:string})=>t.id===h.actor)?.nombre??null}))};
 }

@@ -4,11 +4,11 @@ import {notificarPagoTarjeta} from './email/pago-tarjeta';
 import {enviarCorreo} from './email/send';
 import {empresa} from './empresa';
 import {numeroPedido} from './pedidos-manuales';
-import type {SupabaseClient} from '@supabase/supabase-js';
+import type {ClienteDatos} from './datos/cliente';
 type Config=NonNullable<ReturnType<typeof configuracionTilopay>>;
 type Pedido={id:string;total:number;moneda:string;estado:string;entorno:string};
 /** No browser or webhook payload is proof of payment. Always consult the provider. */
-export async function confirmarTarjeta(db:SupabaseClient,config:Config,pedido:Pedido,token?:string){
+export async function confirmarTarjeta(db:ClienteDatos,config:Config,pedido:Pedido,token?:string){
  if(pedido.estado==='pagado'){await notificarPagoTarjeta(db,pedido.id);return 'pagado' as const;}
  const respuesta=await consultarTilopay(config,token??await tokenTilopay(config),pedido.id);
  if(respuesta.type!=='200'||!Array.isArray(respuesta.response))throw new Error('CONSULTA_TARJETA_INDETERMINADA');
@@ -41,7 +41,7 @@ export async function conciliarTarjetas(){
  const config=configuracionTilopay(false);if(!config)return;
  await procesarConciliacionTarjetas(basePedidos(config),config);
 }
-export async function procesarConciliacionTarjetas(db:SupabaseClient,config:Config){
+export async function procesarConciliacionTarjetas(db:ClienteDatos,config:Config){
  const {data:pedidos,error}=await db.rpc('reservar_conciliacion_tarjeta');if(error)throw new Error('CONCILIACION_TARJETA_NO_DISPONIBLE');
  let fallos=false;const limite=Date.now()+70_000;
  if(pedidos?.length){
@@ -72,6 +72,6 @@ export async function procesarConciliacionTarjetas(db:SupabaseClient,config:Conf
  }
  // Retry confirmed-payment email jobs even when the customer never returns again.
  const {data:pendientes}=await db.from('correos_pago_tarjeta').select('pedido_id').eq('estado','pendiente').limit(20);
- for(const id of new Set((pendientes??[]).map(p=>p.pedido_id))){if(Date.now()>limite)break;await notificarPagoTarjeta(db,id);}
+ for(const id of new Set(((pendientes??[]) as {pedido_id:string}[]).map(p=>p.pedido_id))){if(Date.now()>limite)break;await notificarPagoTarjeta(db,id);}
  if(fallos)throw new Error('CONCILIACION_TARJETA_PENDIENTE');
 }

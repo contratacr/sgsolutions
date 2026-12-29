@@ -1,6 +1,7 @@
 import {createClient} from '@supabase/supabase-js';
 import {randomUUID} from 'node:crypto';
 import {consultarEurocomp,ErrorEurocomp} from '../src/lib/eurocomp-protocolo';
+import type {ClienteDatos} from '../src/lib/datos/cliente';
 import {publicarCopiaEurocomp} from '../src/lib/eurocomp-publicacion';
 let fase='configuracion';
 async function ejecutar(){
@@ -19,7 +20,7 @@ async function ejecutar(){
  // Una respuesta vacía no debe borrar el catálogo vigente.
  if(copia.articulos.length===0)throw new Error('CATALOGO_VACIO');
  fase='publicacion';
- const resultado=await publicarCopiaEurocomp(db,token,copia,d=>console.log('EUROCOMP_PUBLICACION',JSON.stringify(d)));
+ const resultado=await publicarCopiaEurocomp(db as unknown as ClienteDatos,token,copia,d=>console.log('EUROCOMP_PUBLICACION',JSON.stringify(d)));
  console.log(`Actualización completada: ${resultado.productos} productos visibles; publicación confirmada en ${resultado.intentos} intento(s). Sin órdenes ni reservas al proveedor.`);
 }
 ejecutar().catch(error=>{console.error(`Etapa: ${fase}${error instanceof ErrorEurocomp?'; '+error.codigo:''}`);console.error('Sincronización fallida. Se conserva el catálogo publicado. Revisar configuración, permisos o disponibilidad; se agotaron los intentos permitidos o se detectó un error no recuperable; no se imprimieron credenciales.');process.exitCode=1;});

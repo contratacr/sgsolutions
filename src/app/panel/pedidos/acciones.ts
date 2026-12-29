@@ -155,7 +155,7 @@ export async function resolverInventarioPedido(form:FormData){
  if(!db)redirect('/panel/pedidos?resultado=no_disponible');
  // The inventory trigger may keep the alert when stock is still missing, so the returned row decides the message.
  const {data,error}=await db.from(tipo==='manual'?'pedidos_manuales':'pedidos_tilopay').update({inventario_alerta:false}).eq('id',id).eq('estado','pagado').eq('inventario_alerta',true).select('id,inventario_alerta');
- const resultado=error?'inventario_error':!data?.length?'invalido':data.some(f=>f.inventario_alerta)?'inventario_pendiente':'inventario_resuelto';
+ const resultado=error?'inventario_error':!data?.length?'invalido':data.some((f:{inventario_alerta:unknown})=>f.inventario_alerta)?'inventario_pendiente':'inventario_resuelto';
  revalidatePath('/panel/pedidos');
  // Stock was reassigned: public stock shown in the catalogue changes too.
  if(resultado==='inventario_resuelto')revalidatePath('/','layout');

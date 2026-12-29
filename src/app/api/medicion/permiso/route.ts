@@ -2,6 +2,7 @@ import {navegadorAdministrativoGuardado,guardarNavegadorAdministrativo} from '@/
 import {cookies} from 'next/headers';
 import {sesionLocal} from '@/lib/admin-local';
 import {crearClienteCuenta} from '@/lib/supabase/cuenta';
+import {traeSesionCuenta} from '@/lib/datos/origen';
 import {permisoConteo} from '@/lib/permiso-conteo';
 // Eligibility only: no event, user identifier or session is stored here.
 export async function GET(){
@@ -9,7 +10,7 @@ export async function GET(){
  try{
   if(await navegadorAdministrativoGuardado())return respuesta(true,true);
   if(await sesionLocal())return respuesta(true,true);
-  if(!(await cookies()).getAll().some(c=>/^sb-.*-auth-token(?:\.\d+)?$/.test(c.name)))return respuesta(false);
+  if(!traeSesionCuenta((await cookies()).getAll()))return respuesta(false);
   const db=await crearClienteCuenta();if(!db)return respuesta(true);
   const {data,error}=await db.auth.getUser();if(error||!data.user)return respuesta(true);
   const perfil=await db.from('perfiles').select('rol,activo').eq('id',data.user.id).maybeSingle();

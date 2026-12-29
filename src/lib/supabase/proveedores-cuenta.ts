@@ -1,7 +1,10 @@
 import 'server-only';
+import {clienteGoogleWeb} from '../google-identidad';
+import {usaCloudflare} from '../datos/origen';
 import {configuracionCuenta} from './configuracion-cuenta';
 
 export async function proveedoresCuenta(): Promise<{google:boolean;facebook:boolean}> {
+  if(usaCloudflare())return {google:clienteGoogleWeb()!==null,facebook:false};
   const configuracion=configuracionCuenta();
   if (!configuracion) return {google:false,facebook:false};
   try {

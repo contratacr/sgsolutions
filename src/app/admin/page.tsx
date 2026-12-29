@@ -1,6 +1,7 @@
 import {getTranslations} from 'next-intl/server';
 import {redirect} from 'next/navigation';
 import {FormularioAcceso} from '@/components/formulario-acceso';
+import {usaCloudflare} from '@/lib/datos/origen';
 import {configuracionSupabase} from '@/lib/supabase/configuracion';
 import {adminLocalDisponible,sesionLocal} from '@/lib/admin-local';
 import {leerAccesoPanel} from '@/lib/acceso-panel';
@@ -14,6 +15,6 @@ export default async function Admin(){
  if(acceso==='sinPermiso'||acceso==='error')return <AccesoDenegado error={acceso==='error'}/>;
  const t=await getTranslations('Acceso');
  const local=await adminLocalDisponible();
- const disponible=local||!!configuracionSupabase();
+ const disponible=local||usaCloudflare()||!!configuracionSupabase();
  return <main id="contenido" className="acceso"><section className="acceso-tarjeta"><p className="etiqueta">{t('etiqueta')}</p><h1>{t('titulo')}</h1><p>{t('descripcion')}</p>{disponible?<FormularioAcceso/>:<p className="aviso-formulario" role="status">{t('noDisponible')}</p>}</section></main>;
 }

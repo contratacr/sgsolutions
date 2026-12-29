@@ -1,4 +1,4 @@
-import type {SupabaseClient} from '@supabase/supabase-js';
+import type {ClienteDatos} from './datos/cliente';
 import {esquemaCatalogo,publicarCatalogo} from './catalogo-modelo';
 import {reconciliarEurocomp} from './eurocomp-catalogo';
 import {ErrorEurocomp,type CatalogoEurocomp} from './eurocomp-protocolo';
@@ -8,7 +8,7 @@ export function publicacionReintentable(error:{code?:string;message?:string},sta
  return transitorios.has(error.code??'')||error.message==='CONFLICTO'||status===0||[502,503,504].includes(status);
 }
 /** Fresh read on every attempt: never replay a stale snapshot over a manual sale/edit. */
-export async function publicarCopiaEurocomp(db:SupabaseClient,token:string,copia:CatalogoEurocomp,diagnostico:(datos:{intento:number;etapa:string;ms:number;codigo?:string;http?:number;productos?:number})=>void=()=>{}){
+export async function publicarCopiaEurocomp(db:ClienteDatos,token:string,copia:CatalogoEurocomp,diagnostico:(datos:{intento:number;etapa:string;ms:number;codigo?:string;http?:number;productos?:number})=>void=()=>{}){
  if(!copia.articulos.length)throw new ErrorEurocomp('respuesta');
  for(let intento=1;intento<=3;intento++){
   const inicio=Date.now();

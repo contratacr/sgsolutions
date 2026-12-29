@@ -57,7 +57,7 @@ export default async function CuentaCliente({ searchParams }: { searchParams: Pr
   }
   const perfilCompra=confirmado?await leerPerfilCompra():null;
   return <main id="contenido" className={`contenedor seccion cuenta-pagina${confirmado?'':' cuenta-entrada'}`}>
-    {confirmado?<div className="cuenta-intro"><p className="cuenta-saludo">{t('saludo',{nombre:perfilCompra?.datos.nombre||(user?.user_metadata?.nombre_completo||user?.user_metadata?.full_name)?.split(' ')[0]||t('saludoCliente')})}</p><h1>{t('titulo')}</h1></div>:<h1 className="sr-only">{t('titulo')}</h1>}
+    {confirmado?<div className="cuenta-intro"><p className="cuenta-saludo">{t('saludo',{nombre:perfilCompra?.datos.nombre||String(user?.user_metadata?.nombre_completo||user?.user_metadata?.full_name||'').split(' ')[0]||t('saludoCliente')})}</p><h1>{t('titulo')}</h1></div>:<h1 className="sr-only">{t('titulo')}</h1>}
     {!confirmado ? <section className="cuenta-bloque" aria-labelledby="cuenta-acceso">
       <h2 id="cuenta-acceso" className="sr-only">{t('opcionesAcceso')}</h2>
       {desactivada==='si'&&<p className="cuenta-aviso" role="status">{seguridad('desactivada')}</p>}

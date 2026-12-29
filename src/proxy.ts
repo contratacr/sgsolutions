@@ -1,11 +1,14 @@
 import {cookiesSesion} from '@/lib/supabase/cookies-sesion';
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import {usaCloudflare} from '@/lib/datos/origen';
 import { configuracionSupabase } from '@/lib/supabase/configuracion';
 import { configuracionCuenta } from '@/lib/supabase/configuracion-cuenta';
 export async function proxy(solicitud: NextRequest) {
   let respuesta = NextResponse.next({request: solicitud});
   respuesta.headers.set('Cache-Control', 'private, no-store');
+  // Las sesiones propias no se renuevan aquí: vencen y se validan en el servidor.
+  if (usaCloudflare()) return respuesta;
   const configuracion = solicitud.nextUrl.pathname.startsWith('/cuenta') ? configuracionCuenta() : configuracionSupabase();
   if (!configuracion) return respuesta;
   const cliente = createServerClient(configuracion.url, configuracion.llave, {cookieOptions:cookiesSesion(configuracion.url),cookies: {

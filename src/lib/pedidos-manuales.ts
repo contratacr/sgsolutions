@@ -2,20 +2,23 @@ import 'server-only';
 import {rutaPedido} from './enlace-pedido';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import {elegirServicio} from './datos/servidor';
+import {usaCloudflare} from './datos/origen';
 
 export type EstadoPedidoManual = 'revision' | 'pendiente_pago' | 'comprobante_recibido' | 'pagado' | 'cancelado';
 export type MetodoPedidoManual = 'sinpe' | 'transferencia';
 
 export function configuracionPedidosManuales() {
   if (process.env.PEDIDOS_MANUALES_ACTIVOS !== '1') return null;
-  const url = process.env.SUPABASE_URL;
-  const llave = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const nueva = usaCloudflare();
+  // Con la base nueva no hay dirección ni llave: el acceso es el binding del Worker.
+  const url = nueva ? '' : process.env.SUPABASE_URL;
+  const llave = nueva ? '' : process.env.SUPABASE_SERVICE_ROLE_KEY;
   const secreto = process.env.PEDIDOS_ENLACE_SECRET;
   const origen = process.env.PEDIDOS_ORIGEN_PUBLICO;
-  if (!url || !llave || !secreto || secreto.length < 32 || !origen) return null;
+  if (url === undefined || llave === undefined || !nueva && (!url || !llave) || !secreto || secreto.length < 32 || !origen) return null;
   try {
-    const hostname = new URL(url).hostname;
-    if (process.env.SG_ENTORNO === 'local' && !['localhost', '127.0.0.1', '[::1]'].includes(hostname)) return null;
+    if (!nueva && process.env.SG_ENTORNO === 'local' && !['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname)) return null;
     const sitio = new URL(origen);
     if (sitio.protocol !== 'https:' && !(['local', 'test'].includes(process.env.SG_ENTORNO ?? '') && (sitio.origin === 'http://127.0.0.1:3107' || process.env.SG_ENTORNO==='local'&&process.env.SG_PRUEBAS_INTEGRACION==='1'&&['127.0.0.1','localhost'].includes(sitio.hostname)))) return null;
     return { url, llave, secreto, origen: sitio.origin };
@@ -23,7 +26,7 @@ export function configuracionPedidosManuales() {
 }
 
 export function basePedidosManuales(config: NonNullable<ReturnType<typeof configuracionPedidosManuales>>) {
-  return createClient(config.url, config.llave, { auth: { persistSession: false, autoRefreshToken: false } });
+  return elegirServicio(() => createClient(config.url, config.llave, { auth: { persistSession: false, autoRefreshToken: false } }));
 }
 
 export {referenciaPedido as numeroPedido} from './referencia-pedido';

@@ -1,5 +1,7 @@
 import 'server-only';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {elegirServicio} from './datos/servidor';
+import {usaCloudflare} from './datos/origen';
 import {adminLocalDisponible} from './admin-local';
 import {conteoAnonimo,type ConteoAnonimo} from './estadisticas-agregadas-modelo';
 type Contador=ConteoAnonimo&{fecha:string;cantidad:number};
@@ -10,6 +12,11 @@ export async function registrarConteo(datos:ConteoAnonimo){
  const evento=conteoAnonimo.parse(datos);
  if(await adminLocalDisponible()){
   const tarea=cola.then(async()=>{const fecha=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Costa_Rica',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const filas=(await leerContadoresLocales()).filter(f=>f.fecha>=new Date(Date.now()-30*86400000).toISOString().slice(0,10));const fila=filas.find(f=>f.fecha===fecha&&Object.entries(evento).every(([k,v])=>f[k as keyof ConteoAnonimo]===v));if(fila)fila.cantidad++;else filas.push({...evento,fecha,cantidad:1});await mkdir('.privado',{recursive:true});await writeFile(archivo,JSON.stringify(filas),{mode:0o600});});cola=tarea.catch(()=>{});await tarea;return;
+ }
+ if(usaCloudflare()){
+  const {error}=await elegirServicio(()=>{throw new Error('ORIGEN_INVALIDO');}).rpc('registrar_conteo_anonimo',{evento});
+  if(error){console.error('ESTADISTICAS_REGISTRO_NO_DISPONIBLE',error.code);throw new Error('ESTADISTICAS_NO_DISPONIBLES');}
+  return;
  }
  const url=process.env.SUPABASE_URL,clave=process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(!url||!clave)throw new Error('ESTADISTICAS_SIN_CONFIGURACION');

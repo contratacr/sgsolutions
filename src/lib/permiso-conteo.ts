@@ -1,4 +1,5 @@
 import 'server-only';
+import {llaveFirma} from './datos/origen';
 import {createHmac,timingSafeEqual} from 'node:crypto';
 
 // A public, shared permit, NOT a session or authentication credential. Every
@@ -6,7 +7,7 @@ import {createHmac,timingSafeEqual} from 'node:crypto';
 // enters it. Domain-separated HMAC prevents exposing the server-side key.
 export function permisoConteo(excluir=false):string|undefined{
  if(excluir)return;
- const clave=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ const clave=llaveFirma();
  if(!clave)return;
  return createHmac('sha256',clave).update('sg:estadisticas:permiso-publico-compartido:v1').digest('base64url');
 }

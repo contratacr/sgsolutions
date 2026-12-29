@@ -3,10 +3,11 @@ import {construirSolicitudMeta} from './meta-contrato';
 import {createHmac,timingSafeEqual,randomUUID} from 'node:crypto';
 import {cookies} from 'next/headers';
 import {contextoPublicidad,adquisicion,type ContextoPublicidad,type Adquisicion,type EventoPublicidad} from './campanas-modelo';
+import {llaveFirma} from './datos/origen';
 import {baseMedicion,permiteMedicionServidor} from './medicion-servidor';
 import {identificadorMetaVigente,conservarClicMeta} from './identificadores-meta';
 const nombre='sg-publicidad',duracion=30*86400;
-function clave(){return process.env.SUPABASE_SERVICE_ROLE_KEY;}
+const clave=llaveFirma;
 export function idMedicion(texto:string){const k=clave();if(!k)throw new Error('MEDICION_SIN_CONFIGURACION');return createHmac('sha256',k).update('sg:publicidad:v1:'+texto).digest('base64url');}
 function firmar(c:ContextoPublicidad){const b=Buffer.from(JSON.stringify(c)).toString('base64url');return b+'.'+idMedicion('cookie:'+b);}
 export function leerContextoFirmado(valor:string|undefined):ContextoPublicidad|null{

@@ -2,7 +2,6 @@ import {VERSION_POLITICAS} from '@/lib/politicas';
 import {retornoCompra} from '@/lib/retorno-compra';
 import {solicitudCuenta,errorCuenta} from '@/lib/cuenta-errores';
 import { NextRequest, NextResponse } from 'next/server';
-import type { EmailOtpType } from '@supabase/supabase-js';
 import { crearClienteCuenta } from '@/lib/supabase/cuenta';
 import { cookies } from 'next/headers';
 
@@ -34,8 +33,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(destino);
   }
   const { error } = await solicitudCuenta(()=>codigo
-    ? cliente.auth.exchangeCodeForSession(codigo)
-    : cliente.auth.verifyOtp({ token_hash: hash!, type: tipo as EmailOtpType }));
+    ? cliente.auth.exchangeCodeForSession(codigo, request.nextUrl.searchParams.get('state'))
+    : cliente.auth.verifyOtp({ token_hash: hash!, type: tipo! }));
   if(!error && codigo){
     const almacen=await cookies();
     const aceptacion=almacen.get('sg-aceptacion-oauth')?.value;

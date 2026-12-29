@@ -1,6 +1,8 @@
 import 'server-only';
 import {servicioPruebas} from './servicio-pruebas';
 import { createClient } from '@supabase/supabase-js';
+import {elegirServicio} from './datos/servidor';
+import {usaCloudflare} from './datos/origen';
 
 const api = 'https://app.tilopay.com/api/v1';
 
@@ -8,8 +10,9 @@ export function configuracionTilopay(requerirVerificacionReciente = true) {
   const usuario = process.env.TILOPAY_API_USER;
   const contrasena = process.env.TILOPAY_API_PASSWORD;
   const llave = process.env.TILOPAY_API_KEY;
-  const url = process.env.SUPABASE_URL;
-  const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const nueva = usaCloudflare();
+  const url = nueva ? '' : process.env.SUPABASE_URL;
+  const serviceRole = nueva ? '' : process.env.SUPABASE_SERVICE_ROLE_KEY;
   const verificado = Date.parse(process.env.TILOPAY_PRUEBA_VERIFICADA_EN ?? '');
   const modo = process.env.TILOPAY_MODO;
   if (modo !== 'pruebas' && modo !== 'produccion') return null;
@@ -17,19 +20,21 @@ export function configuracionTilopay(requerirVerificacionReciente = true) {
   if (modo === 'produccion' && (process.env.SG_ENTORNO !== 'produccion' || !Number.isFinite(Date.parse(process.env.TILOPAY_PRODUCCION_VERIFICADA_EN ?? '')) || !process.env.TILOPAY_ENTORNO_RESPUESTA || process.env.TILOPAY_ENTORNO_RESPUESTA.toLowerCase() === 'test')) return null;
   // Tilopay comparte el host de pruebas y producción. Exigir revisión reciente del portal.
   if (modo === 'pruebas' && requerirVerificacionReciente && (!Number.isFinite(verificado) || verificado > Date.now() || Date.now() - verificado > 15 * 60 * 1000)) return null;
-  if (!usuario || !contrasena || !llave || !url || !serviceRole) return null;
+  if (!usuario || !contrasena || !llave || url === undefined || serviceRole === undefined || !nueva && (!url || !serviceRole)) return null;
   return { usuario, contrasena, llave, url, serviceRole, modo, entornoRespuesta: modo === 'pruebas' ? 'Test' : process.env.TILOPAY_ENTORNO_RESPUESTA! };
 }
 
 export function basePedidos(config: NonNullable<ReturnType<typeof configuracionTilopay>>) {
-  return createClient(config.url, config.serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
+  return elegirServicio(() => createClient(config.url, config.serviceRole, { auth: { persistSession: false, autoRefreshToken: false } }));
 }
 
 export function basePedidosAdministracion() {
-  const url = process.env.SUPABASE_URL;
-  const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceRole) return null;
-  return createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
+  return elegirServicio(() => {
+    const url = process.env.SUPABASE_URL;
+    const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !serviceRole) return null;
+    return createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
+  });
 }
 
 async function respuestaJson(url: string, body: object, token?: string) {

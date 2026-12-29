@@ -8,6 +8,7 @@ import {ConfiguracionSitio} from '@/components/configuracion-sitio';
 import {leerContenidoRapido} from '@/lib/contenido-servidor';
 import {cookies} from 'next/headers';
 import {crearClienteCuenta} from '@/lib/supabase/cuenta';
+import {traeSesionCuenta} from '@/lib/datos/origen';
 import {Medicion} from '@/components/medicion';
 import type { Metadata, Viewport } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
@@ -64,7 +65,7 @@ export default async function DisenoRaiz({children}: {children: React.ReactNode}
   const textosPublicos=Object.fromEntries(espaciosPublicos.filter(k=>k in todosLosTextos).map(k=>[k,(todosLosTextos as Record<string,unknown>)[k]]));
   let sesionIniciada=false;
   let nombreCuenta="";let administradorCuenta=false;let cuentaExcluida=false;let navegadorAdministrador=await navegadorAdministrativoGuardado();
-  if((await cookies()).getAll().some(c=>/^sb-.*-auth-token(?:\.\d+)?$/.test(c.name))){
+  if(traeSesionCuenta((await cookies()).getAll())){
     try{
       const cliente=await crearClienteCuenta();
       // El perfil se consulta a la vez que se verifica la sesión; solo se usa si el usuario verificado es el mismo (RLS valida el token).

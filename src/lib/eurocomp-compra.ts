@@ -10,6 +10,7 @@ import {precioVentaEurocomp,stockVendibleEurocomp} from './eurocomp-politica';
 import inicial from './catalogo-inicial.json';
 import {leerLocal} from './admin-local';
 import {createClient} from '@supabase/supabase-js';
+import {elegirServicio} from './datos/servidor';
 import {esquemaCatalogo,aplicarOferta} from './catalogo-modelo';
 import type {CatalogoPublico} from './catalogo-modelo';
 
@@ -30,10 +31,12 @@ export async function verificarCompraEurocomp(articulos:{producto:CatalogoPublic
  const local=await leerLocal<typeof inicial>('catalogo');
  let privado=local?esquemaCatalogo.parse(local.contenido):undefined;
  let ajustes=local?.contenido.ajustes??inicial.ajustes;
- const url=process.env.SUPABASE_URL,llave=process.env.SUPABASE_SERVICE_ROLE_KEY;
- if(!local&&url&&llave){
+ const db=local?null:elegirServicio(()=>{
+  const url=process.env.SUPABASE_URL,llave=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!llave)return null;
   if(process.env.SG_ENTORNO==='local'&&!['127.0.0.1','localhost'].includes(new URL(url).hostname))throw new ErrorEurocomp('configuracion');
-  const db=createClient(url,llave,{auth:{persistSession:false,autoRefreshToken:false}});
+  return createClient(url,llave,{auth:{persistSession:false,autoRefreshToken:false}});
+ });
+ if(db){
   const {data,error}=await db.from('catalogo_privado').select('contenido').eq('id',1).single();
   if(error||!data)throw new ErrorEurocomp('almacenamiento');privado=esquemaCatalogo.parse(data.contenido);ajustes=privado.ajustes;
  }

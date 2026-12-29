@@ -1,17 +1,18 @@
 import 'server-only';
 import {createClient} from '@supabase/supabase-js';
+import {elegirServicio} from './datos/servidor';
 import {cookies} from 'next/headers';
 import {createHash} from 'node:crypto';
 import {adminLocalDisponible} from './admin-local';
 import {crearClienteServidor} from './supabase/servidor';
 import {crearClienteCuenta} from './supabase/cuenta';
 import {eventoActividad,limpiarTermino,type EventoActividad,type FiltrosActividad} from './actividad-modelo';
-function baseServicio(){
+function baseServicio(){return elegirServicio(()=>{
  const url=process.env.SUPABASE_URL,clave=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!clave)throw new Error('ACTIVIDAD_SIN_CONFIGURACION');
  const local=['127.0.0.1','localhost','[::1]'].includes(new URL(url).hostname);
  if(!local&&!['produccion','test'].includes(process.env.SG_ENTORNO??'local'))throw new Error('SUPABASE_REMOTO_BLOQUEADO_EN_LOCAL');
  return createClient(url,clave,{auth:{persistSession:false,autoRefreshToken:false}});
-}
+});}
 async function insertarActividad(evento:Record<string,unknown>){
  if(await adminLocalDisponible())return;
  const {error}=await baseServicio().rpc('registrar_actividad',{evento});
