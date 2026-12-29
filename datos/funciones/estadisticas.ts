@@ -155,8 +155,8 @@ function resumenEstadisticas(ctx:Contexto,dias:unknown):Objeto{
   diario:ver("select dia as fecha,count(distinct sesion) as visitas,count(*) as paginas from recientes where tipo='pagina' group by 1 order by 1"),
   dispositivos:porSesion('dispositivo'),idiomas:porSesion('idioma')};
  // Solo conteos; ni identificadores ni correos salen de aquí.
- const [clientes]=consulta(ctx,`select count(*) as total,count(*) filter(where ?1 is null or u.created_at>=?1) as nuevos,count(*) filter(where u.last_sign_in_at is not null and (?1 is null or u.last_sign_in_at>=?1)) as activos
-  from auth_users u where u.deleted_at is null and not exists(select 1 from perfiles p where p.id=u.id and p.rol='administrador')`,desde);
+ const [clientes]=consulta(ctx,`select count(*) as total,count(*) filter(where ? is null or u.created_at>=?) as nuevos,count(*) filter(where u.last_sign_in_at is not null and (? is null or u.last_sign_in_at>=?)) as activos
+  from auth_users u where u.deleted_at is null and not exists(select 1 from perfiles p where p.id=u.id and p.rol='administrador')`,desde,desde,desde,desde);
  const pedidos=pedidosMedibles(ctx,desde,false),pagados=pedidos.filter(x=>x.estado==='pagado');
  // En céntimos enteros para que sumar y promediar coincida con numeric.
  const centimos=pagados.reduce((s,x)=>s+Math.round(x.total*100),0);

@@ -86,6 +86,9 @@ for(const p_limite of [1,3,0,null,900])await par.igual('admin','recorrido_visita
 await par.igual('admin','recorrido_visitante',{p_visitante:id(777)});
 const busquedas=(await par.igual('admin','busquedas_recientes_panel',base,{orden:ordenar})).ok;
 assert.ok(busquedas.length>=3);
+// El orden (más recientes primero) se comprueba aparte porque los empates se comparan sin orden.
+const recientes=(await par.llamar('admin','busquedas_recientes_panel',base)).lite.ok.map(b=>b.ultima);
+assert.deepEqual(recientes,[...recientes].sort().reverse());
 for(const extra of [{p_campana:'verano'},{p_dispositivo:'movil'},{p_idioma:'en'},{p_limite:1},{p_limite:null}])await par.igual('admin','busquedas_recientes_panel',{...base,...extra},{orden:ordenar});
 
 // Retención de 30 días: se fuerza la limpieza en ambos lados.
