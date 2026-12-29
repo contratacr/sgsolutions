@@ -31,6 +31,16 @@ Convenciones: mismos nombres de tablas y columnas. Fechas en texto UTC con forma
 
 La fuente de verdad del comportamiento es `supabase/migrations/` (gana la última definición). Cada función portada lleva una prueba diferencial: el mismo caso contra Postgres (PGlite, como en `tests/sql/`) y contra SQLite, con resultados iguales.
 
+### Diferencias decididas con Postgres
+
+- Toda escritura pasa por `datos/escritura.ts`; con SQL directo no corren disparadores ni las restricciones con expresión regular.
+- Fechas siempre con seis decimales (PostgREST omite los ceros). Representan el mismo instante y sirven para filtrar por igualdad.
+- Un intento fallido no gasta números de secuencia; ningún número entregado se reutiliza.
+- El orden de texto usa `Intl.Collator('en-US')`; `>` y `<` sobre texto comparan por bytes.
+- `soporte_empresas` y `soporte_equipos` guardan una columna interna `*_clave` para el único sin mayúsculas ni espacios.
+- `publicidad_cola.fbc` acepta de 1 a 300 caracteres como pide la migración; Postgres rechaza esa expresión (su máximo es 255) y en PGlite falla todo evento con `fbc`; falta confirmarlo en producción.
+- Las claves foráneas a `auth.users` las comprueba `datos/enganche.ts`; `alBorrarUsuario` aplica las cascadas.
+
 ## Cambio y reversa
 
 `SG_DATOS=supabase|cloudflare` elige el origen. Supabase queda intacto hasta que el nuevo sistema lleve un tiempo estable; borrarlo requiere aprobación expresa del usuario.

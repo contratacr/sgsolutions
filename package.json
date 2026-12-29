@@ -30,6 +30,7 @@
     "test:regresion": "node scripts/testing/regresion.mjs",
     "verificar:imagenes": "node scripts/auditar-imagenes-productos.mjs",
     "test:produccion:smoke": "node scripts/testing/produccion-smoke.mjs",
+    "test:datos": "node scripts/testing/datos.mjs",
     "verificar:estadisticas": "node scripts/verificar-esquema-estadisticas.mjs"
   },
   "dependencies": {
