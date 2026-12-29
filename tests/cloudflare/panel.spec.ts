@@ -26,7 +26,7 @@ for(const idioma of idiomas){
  });
  test(`panel: una foto subida se sirve desde R2 ${idioma}`,async({page,context},info)=>{
   await preparar(context,idioma,info);await entrar(page,idioma,correo('foto',idioma,info));await page.goto('/panel/contenido');await page.locator('.admin-tabs button').nth(2).click();
-  await page.locator('main input[type=file]').first().setInputFiles('public/imagenes/logo-principal.png');
+  await page.locator('main details:has(input[type=file])>summary').first().click();const elegir=page.waitForEvent('filechooser');await page.getByRole('button',{name:textos(idioma).AdminImagenes.cambiar,exact:true}).first().click();await (await elegir).setFiles('public/imagenes/logo-principal.png');
   const foto=page.locator('main img[src*="/imagenes/subidas/"]').first();await expect(foto).toBeVisible();const src=(await foto.getAttribute('src'))!;
   const r=await context.request.get(src);expect(r.status()).toBe(200);expect(r.headers()['content-type']).toMatch(/^image\//);expect(r.headers()['cache-control']).toContain('immutable');
  });

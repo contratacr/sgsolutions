@@ -16,7 +16,9 @@ export async function filas(tabla:string,filtros:Record<string,unknown>={},colum
  const r=await local('consultar',{tabla,accion:'select',columnas,filtros:Object.entries(filtros).map(([columna,valor])=>({columna,operador:'eq',valor}))},{rol:'servicio'});
  if(r.error)throw new Error(r.error.message);return r.data as Record<string,unknown>[];
 }
-export async function cuenta(correo:string,o:{administrador?:boolean;idioma?:Idioma;nombre?:string}={}){const id=randomUUID();await crearCuenta(local,{id,correo,nombre:o.nombre??'Persona Prueba',...o});return id;}
+export async function cuenta(correo:string,o:{administrador?:boolean;idioma?:Idioma;nombre?:string}={}){const id=randomUUID();await crearCuenta(local,{id,correo,nombre:o.nombre??'Persona Prueba',...o});if(o.administrador)await permitirFactor(id);return id;}
+/** Lo que hace la orden privada de operación para el primer administrador: 30 minutos y un solo uso. */
+export const permitirFactor=(usuario:string)=>local('operar','permitir_factor',{usuario});
 type Correo={to:{email:string}[];subject:string;textContent:string};
 export async function correos(destino:string){const {correos}=await (await fetch(conexion().servicios+'/control/estado')).json() as {correos:Correo[]};return correos.filter(c=>c.to.some(t=>t.email===destino));}
 export async function ultimoCorreo(destino:string,desde=0){let lista:Correo[]=[];await expect.poll(async()=>(lista=await correos(destino)).length).toBeGreaterThan(desde);return lista.at(-1)!;}

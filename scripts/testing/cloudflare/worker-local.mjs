@@ -7,7 +7,11 @@ export * from '../../../worker.mjs';
 export class BaseSG extends Publicada{
  /** Pone o quita el estado «importando» sin borrar los datos, para ver la tienda durante una importación. */
  simularImportacion(activa){this.ctx.storage.sql.exec("insert into _sg_operacion(clave,valor) values('estado',?) on conflict(clave) do update set valor=excluded.valor",JSON.stringify({fase:activa?'importando':'activa',id:'local'}));return true;}
+ lecturas=0;
+ /** Cuántas veces se leyó el catálogo público completo (unos 2 MB). */
+ lecturasCatalogo(){return this.lecturas;}
  consultar(consulta,identidad){
+  if(consulta?.tabla==='catalogo_publico'&&consulta.accion==='select'&&/contenido|\*/.test(consulta.columnas??'*'))this.lecturas++;
   if(consulta?.tabla==='pedidos_manuales'&&consulta.accion==='insert'){const real=f=>({...f,entorno:'produccion'});consulta={...consulta,filas:Array.isArray(consulta.filas)?consulta.filas.map(real):real(consulta.filas)};}
   return super.consultar(consulta,identidad);
  }
@@ -19,7 +23,7 @@ export default {
   if(!pathname.startsWith(PUERTA))return aplicacion.fetch(solicitud,env,ctx);
   if(env.SG_ENTORNO!=='local'||!env.SG_LOCAL_PUERTA||solicitud.headers.get('x-sg-local')!==env.SG_LOCAL_PUERTA)return new Response(null,{status:404});
   const base=env.BASE_SG.get(env.BASE_SG.idFromName('principal')),operacion=pathname.slice(PUERTA.length),args=await solicitud.json();
-  if(!['consultar','llamar','cuentas','archivos','operar','simularImportacion'].includes(operacion))return new Response(null,{status:404});
+  if(!['consultar','llamar','cuentas','archivos','operar','simularImportacion','lecturasCatalogo'].includes(operacion))return new Response(null,{status:404});
   if(operacion==='archivos')return Response.json((await env.ARCHIVOS.list()).objects.map(o=>o.key));
   try{return Response.json(await base[operacion](...args)??null);}catch(e){return Response.json({error:{message:String(e?.message??e)}},{status:500});}
  }

@@ -25,8 +25,8 @@ export async function GET(_req:NextRequest,ctx:{params:Promise<{id:string}>}){
  if(usaCloudflare()){
   const archivo=await db.storage.from('comprobantes-pedidos').download(pedido.comprobante_path);
   if(archivo.error)return respuesta(archivo.error.statusCode==='404'?404:502);
-  // Lo subió un cliente: se muestra aislado y sin que el navegador adivine otro tipo.
-  return new NextResponse(archivo.data,{headers:{...privado,'Content-Type':archivo.data.type,'Content-Disposition':'inline','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"}});
+  // Lo subió un cliente: aislado (la CSP sandbox está en next.config) y sin adivinar otro tipo. Chrome no abre su visor de PDF aislado: se descarga.
+  return new NextResponse(archivo.data,{headers:{...privado,'Content-Type':archivo.data.type,'Content-Disposition':archivo.data.type==='application/pdf'?`attachment; filename="comprobante-${id}.pdf"`:'inline','X-Content-Type-Options':'nosniff'}});
  }
  const firmado=await db.storage.from('comprobantes-pedidos').createSignedUrl(pedido.comprobante_path,60);
  if(firmado.error||!firmado.data?.signedUrl)return respuesta(502);

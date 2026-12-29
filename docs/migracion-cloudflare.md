@@ -53,16 +53,9 @@ La fuente de verdad del comportamiento es `supabase/migrations/` (gana la últim
 
 ## Cuentas (`datos/cuentas/`)
 
-Lógica completa y probada, sin conectar a la aplicación. `src/lib/datos/cuenta-cliente.ts` ofrece `crearAuth` (equivale a `cliente.auth`) y `crearAuthAdmin` (equivale a `clienteGestionUsuarios()`).
+`src/lib/datos/cuenta-cliente.ts` ofrece `crearAuth` (equivale a `cliente.auth`) y `crearAuthAdmin` (equivale a `clienteGestionUsuarios()`). La aplicación los recibe desde `src/lib/datos/servidor.ts`. La IP de los límites sale solo de `cf-connecting-ip`, que Cloudflare siempre reescribe.
 
-Para conectar, detrás de `SG_DATOS`:
-
-1. `datos/objeto.ts`: sumar `...migracionesCuentas` a sus migraciones y un método `cuentas(nombre,args){return ejecutarCuentas(this.base,nombre,args);}`.
-2. Crear el servicio con `crearServicioCuentas({llamar,llave:SG_CUENTAS_LLAVE,origen:PEDIDOS_ORIGEN_PUBLICO,enviar:enviarCorreoCuenta,despues:after,google})`, donde `llamar` es ese método, y el cliente de datos con `auth.identidad`.
-3. `src/app/cuenta/confirmar/route.ts`: pasar también el `state` (`exchangeCodeForSession(codigo,state)`). `src/proxy.ts` ya no necesita renovar nada. `proveedoresCuenta` devuelve `google` si hay cliente configurado y `facebook:false`.
-4. IP: solo `cf-connecting-ip`.
-5. Administradores importados: `inviteUserByEmail` envía el enlace a `/admin/activar`; allí crean la contraseña, entran y registran el doble factor. Importar no les da permiso para registrarlo (ver abajo).
-6. Exportar `permitirAltaFactor(ctx,{usuario}|{correo})` de `datos/cuentas` al mecanismo de operación del objeto, dentro de una transacción y con identidad de servicio. Nunca desde una ruta web.
+Administradores importados: crean su contraseña con «¿Olvidó su contraseña?» en `/cuenta` y luego entran por `/admin`. A la primera persona se le abre el alta del doble factor con la orden `permitir-factor`; a las demás, otro administrador desde Usuarios → Administrar → «Autorizar la configuración».
 
 Reglas que difieren de Supabase: la sesión normal vence a los 30 días sin uso (90 como máximo) y la del panel a 1 día sin uso (7 como máximo); la contraseña solo se cambia desde un enlace de correo reciente o con doble factor; la clave del registro queda pendiente hasta confirmar el código en el mismo navegador; Google se vincula por correo solo si administra ese buzón y nunca a un administrador (hay que importar sus identidades).
 
@@ -88,7 +81,9 @@ npx wrangler r2 object get sg-archivos/_operacion/estado.json --pipe --remote
 
 Secuencias: la API de Supabase no las entrega. Antes del cambio, ejecutar en el editor SQL `select sequencename,last_value from pg_sequences where schemaname='public';` y enviar el resultado en la orden: `"secuencias":{"asesoria_numero_seq":123,...}`. Sin eso, un número de una fila ya borrada podría repetirse.
 
-### Configuración de `wrangler.jsonc` que necesita esta parte (no se cambió aquí)
+### Configuración de `wrangler.jsonc`
+
+Ya está declarada, salvo `limits`, que sigue pendiente de decidir:
 
 ```jsonc
 "r2_buckets": [{"binding":"RESPALDOS","bucket_name":"sg-respaldos"},{"binding":"ARCHIVOS","bucket_name":"sg-archivos"}],
@@ -100,7 +95,19 @@ Secuencias: la API de Supabase no las entrega. Antes del cambio, ejecutar en el 
 
 La clase se exporta desde `datos/objeto-operacion` (no desde `datos/objeto`); la migración de Durable Objects se declara una sola vez.
 
-Además: crear el bucket privado `sg-archivos` (sin dominio público), repetir los bindings en `env.preview` con otro bucket, variables `SG_DATOS` y `EUROCOMP_SYNC_ACTIVA=1`, y al pasar a `cloudflare` desactivar `eurocomp.yml`.
+Antes de publicar: crear los buckets privados `sg-archivos` y `sg-archivos-preview` (sin dominio público). Además, variables `SG_DATOS` y `EUROCOMP_SYNC_ACTIVA=1`, y al pasar a `cloudflare` desactivar `eurocomp.yml`.
+
+## La aplicación
+
+`src/lib/datos/origen.ts` lee `SG_DATOS` y `src/lib/datos/servidor.ts` crea los clientes: `clienteSesion` (persona validada en el servidor), `clienteAnonimo`, `elegirServicio` (donde antes iba la llave de servicio) y `clienteUsuarios`. Las fábricas de `src/lib/supabase/*` y de cada módulo los piden; las páginas no saben qué origen hay detrás. El tipo `ClienteApp` hace que el compilador rechace un método de supabase-js sin equivalente.
+
+Variables con `SG_DATOS=cloudflare`: `SG_CUENTAS_LLAVE` (32 bytes en base64; cifra los factores: si se pierde, todos registran otro), `SG_FIRMA_LLAVE` (32 caracteres o más; firma lo que hoy firma la llave de servicio), `PEDIDOS_ORIGEN_PUBLICO`, `GOOGLE_CLIENT_ID` y, solo para el ingreso por redirección, `GOOGLE_CLIENT_SECRET`.
+
+Mientras se importa, el sitio muestra «Estamos actualizando el sitio» en los dos idiomas y las API responden error; nunca sale el catálogo inicial con precios viejos.
+
+### Modo local
+
+`npm run local:cloudflare` compila y abre el Worker real en `http://127.0.0.1:3107`, con `BaseSG` y R2 en una carpeta temporal, datos ficticios y Brevo, Tilopay, Google y Eurocomp simulados en loopback. `npm run test:cloudflare` lo recorre con Playwright. En ese modo los pedidos manuales se guardan como de producción para ejercitar las reservas.
 
 ## Reparto
 
