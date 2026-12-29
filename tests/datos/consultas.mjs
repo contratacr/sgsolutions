@@ -38,7 +38,8 @@ for(const identidad of [anon,cliente,servicio]){
 }
 assert.equal((await filas("select count(*)::int n from pg_attribute a join pg_class c on c.oid=attrelid where relnamespace='public'::regnamespace and attacl is not null"))[0].n,0,'Hay permisos por columna sin traducir');
 const funciones=await filas("select proname n,pg_get_function_arguments(oid) a,has_function_privilege('anon',oid,'execute') an,has_function_privilege('authenticated',oid,'execute') us,has_function_privilege('service_role',oid,'execute') se from pg_proc where pronamespace='public'::regnamespace and prorettype<>'trigger'::regtype");
-assert.deepEqual(funciones.map(f=>f.n).sort(),Object.keys(declaradas).sort());
+// permitir_alta_factor no existe en Postgres: solo la base nueva exige permiso para el primer factor de un administrador.
+assert.deepEqual([...funciones.map(f=>f.n),'permitir_alta_factor'].sort(),Object.keys(declaradas).sort());
 for(const f of funciones){
  assert.deepEqual([f.an,f.us,f.se],[false,declaradas[f.n].minimo==='usuario',true],f.n);
  assert.deepEqual(Object.entries(declaradas[f.n].args).map(([n,t])=>[n,Array.isArray(t)?t[0]:t,Array.isArray(t)]),f.a?f.a.split(', ').map(a=>{const [,n,t,d]=/^(\w+) (.*?)( DEFAULT .*)?$/.exec(a);return [n,tipos[t],Boolean(d)];}):[],f.n);

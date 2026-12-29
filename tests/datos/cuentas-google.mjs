@@ -35,7 +35,7 @@ test('correo con contraseña: vincula solo si Google es autoridad del buzón, y 
 test('nunca vincula por correo a un administrador; con su identidad importada sí entra, en aal1',async()=>{
  const {e,gis}=preparar(),n=e.navegador();await e.importar([{id:id(1),email:'jefe@gmail.com'},{id:id(2),email:'jefa@gmail.com'}],[{sub:'g-jefa',user_id:id(2),email:'jefa@gmail.com',created_at:'2026-01-01T00:00:00Z'}]);e.perfil(id(1));e.perfil(id(2));
  assert.equal(codigo(await gis(n,{email:'jefe@gmail.com',sub:'g-jefe'})),'identity_requires_password');assert.equal((await gis(n,{email:'jefa@gmail.com',sub:'g-jefa'})).data.user.id,id(2));
- assert.equal(n.rpc('es_administrador_identificado').data,true);assert.equal(n.rpc('es_administrador_activo').data,false);assert.equal((await n.auth.mfa.enroll({factorType:'totp'})).error,null);
+ assert.equal(n.rpc('es_administrador_identificado').data,true);assert.equal(n.rpc('es_administrador_activo').data,false);assert.equal(codigo(await n.auth.mfa.enroll({factorType:'totp'})),'mfa_enrollment_not_allowed');await e.permiso(id(2));assert.equal((await n.auth.mfa.enroll({factorType:'totp'})).error,null);
 });
 test('registro previo sin confirmar: descarta la clave de quien lo hizo',async()=>{
  const {e,gis}=preparar(),malo=e.navegador('190.9.9.9'),n=e.navegador();await malo.auth.signUp({email:'ana@gmail.com',password:'Atacante!1',options:{data:{nombre_completo:'Atacante'}}});const c=await e.codigo();

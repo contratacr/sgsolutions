@@ -1,6 +1,7 @@
 // Funciones SQL que dependían de `auth`, con el mismo nombre, argumentos, resultado y errores que en supabase/migrations.
 // No había disparadores sobre auth.users: crear una cuenta nunca crea un perfil; los perfiles nacen en gestionar_acceso_usuario.
 import {actualizar,insertar,insertarOActualizar} from '../escritura';
+import {abrirAltaFactor,cerrarAltaFactor} from './operaciones';
 import {ErrorDatos,fechaTexto,type Contexto,type Funcion,type Valor} from '../tipos';
 const fila=<T>(ctx:Contexto,consulta:string,...p:Valor[])=>ctx.sql.exec(consulta,...p).toArray()[0] as T|undefined;
 const yo=(ctx:Contexto)=>ctx.identidad.rol==='usuario'?ctx.identidad.usuarioId:null;
@@ -65,11 +66,19 @@ export const funcionesCuentas:Record<string,Funcion>={
    if(rol==='administrador'){
     if(estado.estado!=='activo'||!u.confirmado||u.vetado)throw fallo('CONFIRMACION_REQUERIDA');
     insertarOActualizar(ctx,'perfiles',{id:usuario,nombre:cortar(u.nombre,150),rol,activo:true},undefined,()=>({rol,activo:true}));
+    // Quien lo nombra le abre 30 minutos para registrar su doble factor; después, permitir_alta_factor.
+    if(usuario!==yo(ctx)&&!fila(ctx,"select 1 x from auth_mfa_factors where user_id=? and status='verified'",usuario))abrirAltaFactor(ctx,usuario,yo(ctx)!);
    }else actualizar(ctx,'perfiles',{activo:false},'id=?',usuario);
   }else if(accion!=='desbloquear')actualizar(ctx,'perfiles',{activo:false},'id=?',usuario);
+  if(quita)cerrarAltaFactor(ctx,usuario);
   const nuevo=accion==='bloquear'?'bloqueado':accion==='eliminar'?'eliminando':accion==='desbloquear'?'activo':estado.estado;
   insertarOActualizar(ctx,'estado_cuentas_usuario',{usuario_id:usuario,estado:nuevo,version:estado.version+1});
   auditar(ctx,usuario,accion==='eliminar'?'eliminacion_solicitada':accion);return null;
+ },
+ /** Un administrador con doble factor autoriza a OTRO a registrar su primer factor durante 30 minutos. */
+ permitir_alta_factor(ctx,args){
+  exigirAdmin(ctx);const usuario=args.usuario as string|null;if(usuario===yo(ctx))throw fallo('PROPIA_CUENTA');
+  abrirAltaFactor(ctx,usuario,yo(ctx)!);auditar(ctx,usuario,'rol');return null;
  },
  registrar_gestion_usuario(ctx,{usuario,accion}){
   exigirAdmin(ctx);
