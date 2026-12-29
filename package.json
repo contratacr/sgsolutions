@@ -30,6 +30,8 @@
     "test:regresion": "node scripts/testing/regresion.mjs",
     "verificar:imagenes": "node scripts/auditar-imagenes-productos.mjs",
     "test:produccion:smoke": "node scripts/testing/produccion-smoke.mjs",
+    "local:cloudflare": "node --import tsx scripts/testing/cloudflare/local.mjs",
+    "test:cloudflare": "playwright test --config playwright.cloudflare.config.ts",
     "test:datos": "node scripts/testing/datos.mjs",
     "verificar:estadisticas": "node scripts/verificar-esquema-estadisticas.mjs"
   },
