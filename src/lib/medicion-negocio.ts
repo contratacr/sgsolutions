@@ -1,4 +1,5 @@
 import 'server-only';
+import {enPausa} from './pausa';
 import {baseMedicion,permiteMedicionServidor} from './medicion-servidor';
 import {contextoActual,idMedicion,encolarPublicidad} from './publicidad-servidor';
 import {registrarPedidoActividad} from './actividad-servidor';
@@ -25,16 +26,18 @@ export async function registrarOperacion(tipo:OperacionMedicion,operacion:string
   }
  }catch{console.error('MEDICION_OPERACION_NO_DISPONIBLE');}
 }
+/** Una sola vez por pedido: el retorno de la tarjeta puede abrirse de nuevo, y con otra llave de firma el identificador cambia. En pausa queda para reconciliarPagosMedicion. */
 export async function registrarPago(tipo:'manual'|'tarjeta',operacion:string){
+ if(enPausa())return;
  try{
   const db=baseMedicion();if(!db||process.env.SG_ENTORNO!=='produccion')return;
   const tabla=tipo==='tarjeta'?'pedidos_tilopay':'pedidos_manuales';
   const {data:p,error}=await db.from(tabla).select(tipo==='tarjeta'?'estado,entorno,total':'estado,entorno,total_cobrar').eq('id',operacion).maybeSingle();
   if(error||p?.estado!=='pagado'||p.entorno!=='produccion')return;
   const elegible=await db.rpc('medicion_operacion_elegible',{tipo_operacion:tipo,id_operacion:operacion});if(elegible.error||elegible.data!==true)return;
-  const {data:m}=await db.from('medicion_operaciones').select('excluir,contexto,idioma').eq('tipo',tipo).eq('operacion',operacion).maybeSingle();
+  const {data:m}=await db.from('medicion_operaciones').select('excluir,contexto,idioma,conversion_registrada').eq('tipo',tipo).eq('operacion',operacion).maybeSingle();
   // Missing pre-release context is never reconstructed from customer data.
-  if(!m||m.excluir)return;
+  if(!m||m.excluir||m.conversion_registrada)return;
   const c=m.contexto as ContextoPublicidad|null;
   await hitoNegocio('pago_confirmado',`${tipo}:${operacion}`,m.idioma,c);
   if(c&&c.vence>Date.now())await encolarPublicidad(c,'Purchase',idMedicion(`Purchase:${tipo}:${operacion}`),'/finalizar-compra',undefined,Number('total' in p?p.total:p.total_cobrar));
