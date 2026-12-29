@@ -39,7 +39,7 @@ for(const idioma of idiomas){
   ({nonce}=await enviar({accion:'preparar'}));const credential=await token(nonce);
   expect(await enviar({accion:'ingresar',credential,registro:true,aceptado:true,retorno:'/pagar'})).toMatchObject({status:200,destino:'/pagar'});
   expect(await enviar({accion:'ingresar',credential})).toMatchObject({status:400});
-  await page.goto('/cuenta');await expect(page.locator('.cuenta-saludo')).toContainText('Persona');
+  await page.goto('/cuenta');await expect(page.locator('.cuenta-saludo:visible')).toContainText('Persona');
  });
  test(`cambio de correo desde los dos buzones y desactivación ${idioma}`,async({page,context},info)=>{
   await preparar(context,idioma,info);const t=textos(idioma).SeguridadCuenta,email=correo('cambia',idioma,info),nuevo=correo('nuevo',idioma,info),id=await cuenta(email,{idioma});
