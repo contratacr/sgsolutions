@@ -6,6 +6,7 @@ import {readdir,readFile} from 'node:fs/promises';
 import {abrirLocal} from '../../datos/local.ts';
 import {aplicarMigraciones} from '../../datos/esquema.ts';
 import {registrarCuentas} from '../../datos/enganche.ts';
+import {migracionesCuentas} from '../../datos/cuentas/esquema.ts';
 import {buscar,insertar} from '../../datos/escritura.ts';
 import {normalizarFecha} from '../../datos/conversion.ts';
 import {llamarFuncion} from '../../datos/funciones/index.ts';
@@ -52,9 +53,9 @@ export async function abrirPar({reemplazos=[]}={}){
  let ahora=new Date('2026-12-29T18:00:00.000Z');
  const base=abrirLocal(),ctx={sql:base.sql,identidad:{rol:'servicio'},ahora:()=>ahora};
  aplicarMigraciones(ctx);
- base.sql.exec('create table auth_users(id text primary key,email text,raw_user_meta_data text not null default \'{}\',email_confirmed_at text,last_sign_in_at text,banned_until text,deleted_at text,created_at text not null) strict');
+ aplicarMigraciones(ctx,migracionesCuentas);
  let admin=false;
- registrarCuentas({existeUsuario:(c,u)=>c.sql.exec('select 1 from auth_users where id=?',u).toArray().length>0,cuentaHabilitada:()=>true,esAdministradorIdentificado:()=>admin,esAdministradorActivo:()=>admin});
+ registrarCuentas({existeUsuario:(c,u)=>c.sql.exec('select 1 from auth_users where id=?',u).toArray().length>0,cuentaHabilitada:()=>true,correoConfirmado:()=>null,esAdministradorIdentificado:()=>admin,esAdministradorActivo:()=>admin});
  const par={pg,ctx,base,
   async reloj(texto){ahora=new Date(texto);await pg.query("select set_config('prueba.ahora',$1,false)",[ahora.toISOString()]);},
   get ahora(){return ahora;},
