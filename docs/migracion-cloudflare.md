@@ -72,6 +72,36 @@ Límites: cada quien tiene cupo por correo y red (429); el de cada buzón se gas
 
 Pruebas: `node --import tsx --test tests/datos/cuentas-*.mjs`.
 
+## Archivos, importación y operación
+
+- `src/lib/datos/archivos.ts`: `crearArchivos({r2,datos,identidad,registro})` tiene la forma de `supabase.storage` (`upload`, `download`, `remove`, `getPublicUrl`; `createSignedUrl` responde 501: la ruta del panel entrega el archivo con `download`). Las fotos públicas se sirven en `/imagenes/subidas/{ruta}` desde `worker.mjs`.
+- `datos/objeto-operacion.ts` es la clase que se publica. Fases: `vacia` → `importando` (la app recibe 503) → `lista` → `activa` (marcada con la primera llamada de la app bajo `SG_DATOS=cloudflare`; no se reimporta).
+- Órdenes: el cron de 15 minutos lee `sg-archivos/_operacion/orden.json`:
+
+```sh
+echo '{"id":"ensayo-1","accion":"importar","permitirDiferencias":true}' > orden.json
+npx wrangler r2 object put sg-archivos/_operacion/orden.json --file orden.json --remote
+npx wrangler r2 object get sg-archivos/_operacion/estado.json --pipe --remote
+```
+
+`accion`: `estado`, `importar`, `comparar`, `restaurar` o `permitir-factor` (`{"id":"f-1","accion":"permitir-factor","usuario":"<uuid>"}`: abre 30 minutos, por un solo uso, el alta del doble factor de ese administrador). La importación rechaza administradores sin correo confirmado. Cada `id` se ejecuta una sola vez. Una importación grande se reparte en varias ejecuciones. El informe solo lleva tabla, llave abreviada y columna.
+
+Secuencias: la API de Supabase no las entrega. Antes del cambio, ejecutar en el editor SQL `select sequencename,last_value from pg_sequences where schemaname='public';` y enviar el resultado en la orden: `"secuencias":{"asesoria_numero_seq":123,...}`. Sin eso, un número de una fila ya borrada podría repetirse.
+
+### Configuración de `wrangler.jsonc` que necesita esta parte (no se cambió aquí)
+
+```jsonc
+"r2_buckets": [{"binding":"RESPALDOS","bucket_name":"sg-respaldos"},{"binding":"ARCHIVOS","bucket_name":"sg-archivos"}],
+"durable_objects": {"bindings":[{"name":"BASE_SG","class_name":"BaseSG"}]},
+"migrations": [{"tag":"v1","new_sqlite_classes":["BaseSG"]}],
+"triggers": {"crons": ["*/15 * * * *", "7 * * * *", "17 * * * *"]},
+"limits": {"cpu_ms": 300000}
+```
+
+La clase se exporta desde `datos/objeto-operacion` (no desde `datos/objeto`); la migración de Durable Objects se declara una sola vez.
+
+Además: crear el bucket privado `sg-archivos` (sin dominio público), repetir los bindings en `env.preview` con otro bucket, variables `SG_DATOS` y `EUROCOMP_SYNC_ACTIVA=1`, y al pasar a `cloudflare` desactivar `eurocomp.yml`.
+
 ## Reparto
 
 | Parte | Modelo |

@@ -1,13 +1,14 @@
-// Copia diaria cifrada de Supabase (tablas, cuentas y archivos) al bucket privado de R2.
-// No se guardan contraseñas ni factores de doble autenticación: la API de Supabase no los entrega.
+// Copia diaria cifrada (tablas, cuentas y archivos) al bucket privado de R2, desde Supabase o, con
+// SG_DATOS=cloudflare, desde BaseSG y ARCHIVOS. Nunca incluye contraseñas, sesiones, enlaces ni factores.
 import {cifrar} from './cifrado.mjs';
+import {respaldarDatos} from './respaldo-datos.mjs';
 import {CLAVE_PUBLICA} from './clave-publica.mjs';
 
 const PAGINA=1000;
 
 export async function respaldar(env,{ahora=new Date(),clave=CLAVE_PUBLICA,pedir=fetch}={}){
-  const bucket=env.RESPALDOS,base=env.SUPABASE_URL,llave=env.SUPABASE_SERVICE_ROLE_KEY;
-  if(!bucket||!base||!llave)throw new Error('CONFIGURACION');
+  const bucket=env.RESPALDOS,base=env.SUPABASE_URL,llave=env.SUPABASE_SERVICE_ROLE_KEY,propio=env.SG_DATOS==='cloudflare';
+  if(!bucket||(propio?!env.BASE_SG||!env.ARCHIVOS:!base||!llave))throw new Error('CONFIGURACION');
   const fecha=ahora.toISOString().slice(0,10),carpeta=`base/${fecha}`;
   if(await bucket.head(`${carpeta}/manifiesto.cifrado`))return 'ya-hecho';
   // Se copia a partir de las 3 a. m. de Costa Rica; la primera vez, de inmediato.
@@ -20,6 +21,11 @@ export async function respaldar(env,{ahora=new Date(),clave=CLAVE_PUBLICA,pedir=
   }
   const guardar=async(nombre,valor)=>bucket.put(nombre,await cifrar(valor,clave));
   const manifiesto={fecha:ahora.toISOString(),tablas:{},usuarios:0,buckets:[],archivos:[]};
+  if(propio){
+    await respaldarDatos(env,{bucket,carpeta,guardar,manifiesto});
+    await guardar(`${carpeta}/manifiesto.cifrado`,JSON.stringify(manifiesto));
+    return 'hecho';
+  }
 
   // Tablas expuestas por la API (incluye las que se agreguen en el futuro).
   const {definitions}=await (await api('rest/v1/')).json();

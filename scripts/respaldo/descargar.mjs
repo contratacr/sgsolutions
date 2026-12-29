@@ -20,5 +20,6 @@ function bajar(objeto,archivo){
 const manifiesto=JSON.parse(bajar(`base/${fecha}/manifiesto.cifrado`,'manifiesto.json'));
 for(const tabla of Object.keys(manifiesto.tablas))bajar(`base/${fecha}/tablas/${tabla}.cifrado`,`tablas/${tabla}.json`);
 bajar(`base/${fecha}/usuarios.cifrado`,'usuarios.json');
+if(manifiesto.historial)bajar(`base/${fecha}/historial_roles_clientes.cifrado`,'historial_roles_clientes.json');
 for(const a of manifiesto.archivos)bajar(a.copia,`archivos/${a.bucket}/${a.ruta}`);
 console.log(`Tablas: ${Object.keys(manifiesto.tablas).length}, usuarios: ${manifiesto.usuarios}, archivos: ${manifiesto.archivos.length}`);
