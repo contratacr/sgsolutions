@@ -5,11 +5,12 @@ import {publicarCopiaEurocomp} from '../src/lib/eurocomp-publicacion';
 import {crearClienteDatos,transporteObjeto} from '../src/lib/datos/cliente';
 
 export interface EntornoEurocomp{
- BASE_SG?:Parameters<typeof transporteObjeto>[0];SG_DATOS?:string;EUROCOMP_SYNC_ACTIVA?:string;
+ BASE_SG?:Parameters<typeof transporteObjeto>[0];SG_DATOS?:string;EUROCOMP_SYNC_ACTIVA?:string;SG_PAUSA?:string;
  EUROCOMP_API_KEY?:string;EUROCOMP_PASSWORD?:string;EUROCOMP_WEB_SERVICE_ID?:string;EUROCOMP_BODEGA_ID?:string;
 }
 export async function sincronizarEurocomp(env:EntornoEurocomp,pedir:typeof fetch=fetch){
  if(env.SG_DATOS!=='cloudflare'||env.EUROCOMP_SYNC_ACTIVA!=='1')return 'apagado';
+ if(env.SG_PAUSA==='1')return 'pausa';
  let fase='configuracion';
  try{
   const clave=env.EUROCOMP_API_KEY||env.EUROCOMP_PASSWORD,id=env.EUROCOMP_API_KEY?'0':env.EUROCOMP_WEB_SERVICE_ID;

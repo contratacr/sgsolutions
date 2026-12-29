@@ -2,7 +2,7 @@
 // mismo id: el avance se guarda en la misma transacción que cada lote. Solo queda «lista» si la comparación final
 // coincide (o si es un ensayo con permitirDiferencias); hasta entonces nadie puede leerla.
 import {BUCKETS,esBucket,listarR2,type R2} from '../src/lib/datos/archivos';
-import {abreviar,comparar,type BaseRemota,type Informe} from './comparar';
+import {abreviar,comparar,trozos,type BaseRemota,type Informe} from './comparar';
 import type {Fila} from './esquema';
 import type {Archivo,Fuente} from './fuentes';
 import {ORDEN_TABLAS,type Estado} from './operacion';
@@ -18,14 +18,7 @@ export interface OpcionesImportacion{
 }
 export type Resultado={resultado:'continua'}|{resultado:'rechazada';aviso:string;administradores:string[]}|{resultado:'lista'|'diferencias';informe:Informe;rechazados:{bucket:string;motivo:string}[];reescritas:number};
 interface Avance{fase?:'cuentas'|'tablas'|'archivos'|'verificar';pagina?:number;tabla?:number;desde?:number;archivo?:number;rechazados?:{bucket:string;motivo:string}[];reescritas?:number}
-const PAGINA=200,LOTE=3_000_000;
-/** Trocea por tamaño para no pasar el límite de un mensaje RPC. */
-function*trozos(filas:Fila[]){
- let lote:Fila[]=[],largo=0;
- for(const f of filas){const n=JSON.stringify(f).length;if(lote.length&&largo+n>LOTE){yield lote;lote=[];largo=0;}lote.push(f);largo+=n;}
- if(lote.length)yield lote;
-}
-
+const PAGINA=200;
 export async function importar({base,fuente,r2,id,supabaseUrl,secuencias,permitirDiferencias,reemplazarActiva,pasos=400}:OpcionesImportacion):Promise<Resultado>{
  let estado=await base.operar('estado') as Estado;
  if(estado.fase!=='importando'||estado.id!==id){
@@ -38,7 +31,6 @@ export async function importar({base,fuente,r2,id,supabaseUrl,secuencias,permiti
  const {cambiar,cuenta}=reescritor(supabaseUrl),previas=avance.reescritas!;
 
  if(avance.fase==='cuentas'){
-  if(secuencias)await base.operar('secuencias',{id,secuencias});
   for(;;){
    const {usuarios,identidades,fin}=await fuente.usuarios(avance.pagina!);
    Object.assign(avance,fin?{fase:'tablas'}:{pagina:avance.pagina!+1});
@@ -87,7 +79,8 @@ export async function importar({base,fuente,r2,id,supabaseUrl,secuencias,permiti
  if(sinConfirmar.length)return {resultado:'rechazada',aviso:'ADMINISTRADOR_SIN_CORREO_CONFIRMADO: confirme esos correos en Supabase y repita la importación.',administradores:sinConfirmar.map(abreviar)};
  const informe=await comparar({base,fuente,r2,supabaseUrl,archivos:'lista'});
  const iguales=informe.iguales&&!avance.rechazados!.length;
- if(iguales||permitirDiferencias)await base.operar('terminar',{id,diferencias:informe.total});
+ await base.operar('secuencias',{id,secuencias});
+ if(iguales||permitirDiferencias)await base.operar('terminar',{id,diferencias:informe.total+avance.rechazados!.length,origen:fuente.descargar?'supabase':'restauracion'});
  return {resultado:iguales?'lista':'diferencias',informe,rechazados:avance.rechazados!,reescritas:avance.reescritas!};
 
  /** Copia un archivo si falta o cambió. Devuelve el motivo si no se admite. */

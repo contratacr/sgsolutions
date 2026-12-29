@@ -15,7 +15,7 @@ function validarIdentidad(i:Identidad):Identidad{
 /** Estado HTTP que daría PostgREST; la app distingue 0 y 50x para reintentar. */
 function estado(code:string,identidad:Identidad){
  if(code==='42501')return identidad?.rol==='anon'?401:403;
- return ({'23505':409,'23503':409,'42P01':404,'42883':404,PGRST116:406,PGRST202:404,PGRST205:404,PGRST103:416,PGRST301:401,NO_PORTADO:501,INTERNO:500} as Record<string,number>)[code]??400;
+ return ({'23505':409,'23503':409,'42P01':404,'42883':404,PGRST116:406,PGRST202:404,PGRST205:404,PGRST103:416,PGRST301:401,NO_PORTADO:501,INTERNO:500,SG_PAUSA:503} as Record<string,number>)[code]??400;
 }
 function fallo(error:unknown,identidad:Identidad):Respuesta{
  const conocido=error instanceof ErrorDatos;

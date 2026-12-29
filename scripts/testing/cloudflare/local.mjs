@@ -44,9 +44,10 @@ worker.on('exit',c=>void cerrar(c??1));
 const local=async(operacion,...args)=>(await fetch(`${origen}/__local/${operacion}`,{method:'POST',headers:{'x-sg-local':llaves.SG_LOCAL_PUERTA},body:JSON.stringify(args)})).json();
 try{
  let listo=false;
- for(let i=0;i<120&&!listo;i++){try{listo=(await local('consultar',{tabla:'catalogo_publico',accion:'select',columnas:'id'},{rol:'servicio'})).status===200;}catch{/* aún arranca */}if(!listo)await new Promise(f=>setTimeout(f,500));}
+ for(let i=0;i<120&&!listo;i++){try{listo=typeof await local('operar','fase')==='string';}catch{/* aún arranca */}if(!listo)await new Promise(f=>setTimeout(f,500));}
  if(!listo)throw new Error('El Worker local no arrancó.');
- if(nueva)await sembrar(local);
+ // La puerta local activa la base sin importación previa; la real solo se activa con la orden «activar».
+ if(nueva){await local('simularImportacion',false);await sembrar(local);}
  // La prueba lee de aquí la puerta y la dirección de los servicios.
  await mkdir(path.join(raiz,'.privado'),{recursive:true});
  await writeFile(path.join(raiz,'.privado/cloudflare-local.json'),JSON.stringify({origen,servicios:vars.SG_SERVICIOS_PRUEBA_ORIGEN,puerta:llaves.SG_LOCAL_PUERTA,procesador:llaves.SG_MEDICION_PROCESADOR_SECRET}),{mode:0o600});

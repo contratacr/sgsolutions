@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {comparar} from '../../datos/comparar';
 import {fuenteSupabase} from '../../datos/fuentes';
 import {importar} from '../../datos/importar';
-import {puerta} from '../../datos/operacion';
+import {consultar,llamar} from '../../datos/motor';
+import {cuentasEnPausa,puerta,soloLectura} from '../../datos/operacion';
 import {abrirR2,baseLocal,bytes,id,sembrar,supabaseSimulado} from './importar-ayuda.mjs';
 
 const s=await supabaseSimulado(),{r2,cerrar}=await abrirR2(),b=baseLocal(),servicio={rol:'servicio'};
@@ -19,10 +20,12 @@ try{
  assert.equal((await b.operar('fase')),'importando');
  assert.equal(puerta(b.base,undefined,false).status,503);
  s.datos.alPedir=null;
- const {r,n}=await correr({id:'uno'},3);
+ const {r,n}=await correr({id:'uno',secuencias:{asesoria_numero_seq:99}},3);
  assert.ok(n>5,'con pocos pasos se reparte en varias ejecuciones');
  assert.equal(r.resultado,'lista',JSON.stringify(r.informe));
  assert.equal(await b.operar('fase'),'lista');assert.equal(puerta(b.base,undefined,false),null);
+ // Lista no es activa: con la bandera en cloudflare se rechaza todo, y pedir no la activa.
+ for(const escribe of [false,true])assert.equal(puerta(b.base,'cloudflare',escribe).status,503);assert.equal(await b.operar('fase'),'lista');
  assert.equal((await filas('estadisticas_diarias')).length,450);
  assert.equal((await filas('soporte_tickets'))[0].numero,5);
 
@@ -33,15 +36,15 @@ try{
  assert.equal(publico.contenido.productos[0].imagen,'/imagenes/subidas/foto-0.webp');
  assert.deepEqual(publico.contenido.ajenas,ajenas);
  assert.equal((await filas('solicitudes_asesoria'))[0].articulos[0].imagen,'/imagenes/subidas/item.webp');
- assert.ok(r.reescritas>0);
+ assert.ok(r.reescritas>0);assert.equal(r.informe.urlsSupabase.total>0,true,'las ajenas o en medio de un texto se informan');
 
  // Cuentas: identidad de Google pedida por usuario, sin contraseñas; secuencias enviadas y conservadas.
  const cuentas=await b.operar('exportar_usuarios',{});
  assert.equal(cuentas.length,2);assert.equal(cuentas[1].identidades[0].sub,'sub-ficticio-1');
  assert.equal(JSON.stringify(cuentas).includes('clave'),false);
  const nueva=(await b.consultar({tabla:'soporte_empresas',accion:'insert',filas:{razon_social:'Otra',identificacion:'x-2'},columnas:'numero'},servicio)).data[0];
- assert.equal(nueva.numero,4);
- assert.equal(b.base.sql.exec("select ultimo from _sg_secuencias where nombre='asesoria_numero_seq'").one().ultimo,99);
+ assert.equal(nueva.numero,104,'tres importadas, más el margen de 100');
+ assert.equal(b.base.sql.exec("select ultimo from _sg_secuencias where nombre='asesoria_numero_seq'").one().ultimo,199,'last_value más el margen, sin sumarlo dos veces');
  // El archivo importado cuenta como existente para soporte.
  assert.equal(b.base.sql.exec('select count(*) n from _sg_archivos').one().n,1);
  assert.equal((await r2.head('imagenes-admin/foto-0.webp')).httpMetadata.contentType,'image/webp');
@@ -93,10 +96,25 @@ try{
  s.datos.usuarios[0].email_confirmed_at=confirmado;
  assert.equal((await correr({id:'con-correo'})).r.resultado,'lista');
 
- // Base activa: la primera escritura bajo cloudflare la marca y no se reimporta.
- assert.equal(puerta(b.base,'cloudflare',false),null);assert.equal(await b.operar('fase'),'lista');
- assert.equal(puerta(b.base,'cloudflare',true),null);assert.equal(await b.operar('fase'),'activa');
- await assert.rejects(importar({...opciones,id:'siete'}),/BASE_ACTIVA/);
+ // Activar: condiciones, versión nueva del catálogo y reimportación mientras no se haya abierto.
+ const version=(await filas('catalogo_publico'))[0].version,copia=JSON.parse(b.base.sql.exec("select valor from _sg_operacion where clave='estado'").one().valor);
+ const estado=e=>b.base.sql.exec("update _sg_operacion set valor=? where clave='estado'",JSON.stringify({...copia,...e}));
+ for(const [e,codigo] of [[{diferencias:1},/BASE_CON_DIFERENCIAS/],[{terminada:new Date(Date.now()-2*3600_000).toISOString()},/COPIA_VENCIDA/],[{fase:'importando'},/BASE_NO_LISTA/]]){estado(e);await assert.rejects(async()=>b.operar('activar'),codigo);}
+ estado({});await b.operar('activar');assert.equal(await b.operar('fase'),'activa');assert.notEqual((await filas('catalogo_publico'))[0].version,version);
+ assert.equal((await correr({id:'siete'})).r.resultado,'lista','activa pero sin abrir: se puede copiar de nuevo');await b.operar('activar');
+ // Con pausa la base se lee pero no se escribe ni se abre; sin pausa, la primera escritura la abre y ya no se reimporta.
+ assert.equal(puerta(b.base,'cloudflare',true,true),null);assert.equal((await b.operar('estado')).abierta,false);
+ const cerrada=soloLectura(b.base),cambio={tabla:'perfiles',accion:'update',filas:{nombre:'X'},filtros:[{columna:'id',operador:'eq',valor:id(1)}]};
+ assert.equal(consultar(cerrada,{tabla:'perfiles',accion:'select'},servicio).data.length,1);
+ const negada=consultar(cerrada,cambio,servicio);assert.deepEqual([negada.status,negada.error.code],[503,'SG_PAUSA']);
+ assert.equal(llamar(cerrada,'reservar_conciliacion_tarjeta',{},servicio).status,200,'sin filas que tocar no hay escritura');
+ // En pausa solo los administradores reciben enlace; a los demás se les responde igual, sin cupo de envío.
+ const enlace={correo:'nadie@ejemplo.test',tipo:'recovery',hash:'h'},correoAdmin=b.base.sql.exec('select email from auth_users where id=?',id(1)).one().email;
+ assert.deepEqual(cuentasEnPausa(b.base,'cuentas_crear_enlace',enlace).envio,{todas:[],alguna:[]});assert.equal(cuentasEnPausa(b.base,'cuentas_crear_enlace',{...enlace,correo:correoAdmin}).envio,undefined);
+ for(const n of ['cuentas_registrar','cuentas_ingreso_google','cuentas_pedir_correo','cuentas_admin_borrar','cuentas_metadatos'])assert.throws(()=>cuentasEnPausa(b.base,n,{}),/SG_PAUSA/);
+ assert.throws(()=>cuentasEnPausa(b.base,'cuentas_completar_ingreso',{usuario:id(2)}),/SG_PAUSA/);
+ assert.equal(puerta(b.base,'cloudflare',true),null);assert.equal((await b.operar('estado')).abierta,true);
+ await assert.rejects(importar({...opciones,id:'ocho'}),/BASE_ACTIVA/);
  assert.equal((await filas('soporte_tickets')).length,1);
  console.log('Importación: cortes, repetición, cambios en vivo, URL, cuentas, archivos, comparación y base activa aprobados.');
 }finally{b.cerrar();await cerrar();await s.cerrar();}

@@ -44,12 +44,14 @@ try{
 const {outputFiles:[codigo]}=await build({stdin:{resolveDir:new URL('../..',import.meta.url).pathname,loader:'ts',contents:`
 import {BaseSG} from './datos/objeto-operacion';import {sincronizarEurocomp} from './datos/eurocomp-programado';export {BaseSG};
 export default {async fetch(req,env){const base=env.BASE_SG.get(env.BASE_SG.idFromName('principal'));
+ if(req.method==='PUT'){await base.operar('iniciar',{id:'x'});await base.operar('terminar',{id:'x',diferencias:0});return Response.json(await base.operar('activar'));}
  if(req.method==='POST')return Response.json(await base.consultar(await req.json(),{rol:'servicio'}));
  return new Response(await sincronizarEurocomp(env));}}`},bundle:true,write:false,format:'esm',target:'es2022',conditions:['workerd','worker','browser'],external:['cloudflare:workers','node:*'],logLevel:'error'});
 const mf=new Miniflare(convertV4MiniflareOptions({cf:false,modules:true,script:codigo.text,compatibilityDate:'2026-09-09',compatibilityFlags:['nodejs_compat'],durableObjects:{BASE_SG:{className:'BaseSG',useSQLite:true}},bindings:env,
  outboundService:async req=>{assert.equal(new URL(req.url).hostname,'eurocompcr.com');return new Response(xml);}}));
 try{
  const pedir=async consulta=>(await mf.dispatchFetch('http://local/',{method:'POST',body:JSON.stringify(consulta)})).json();
+ await mf.dispatchFetch('http://local/',{method:'PUT'});
  assert.equal((await pedir({tabla:'catalogo_privado',accion:'insert',filas:{id:1,contenido:base,revision:0}})).error,null);
  const t=Date.now();assert.equal(await (await mf.dispatchFetch('http://local/')).text(),'hecho');
  assert.ok((await pedir({tabla:'catalogo_privado',accion:'select',columnas:'contenido'})).data[0].contenido.productos.length>=N);

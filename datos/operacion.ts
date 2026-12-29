@@ -1,13 +1,15 @@
 // Operación de BaseSG: estado de la importación, carga por lotes, exportación para el respaldo y registro de archivos.
 // Solo la llaman el Worker (cron y archivos) por RPC; nada de esto se alcanza con from() ni rpc().
-// Fases: vacia → importando (nadie lee) → lista (ensayo o esperando el cambio) → activa (ya no se reimporta).
+// Fases: vacia → importando (nadie lee) → lista (copia completa, nadie la usa) → activa (solo con la orden «activar»).
+// Aparte, «abierta» se anota con la primera escritura sin pausa: desde ahí hay datos que Supabase no tiene y no se reimporta.
 import {operacionesCuentas,permitirAltaFactor} from './cuentas/operaciones';
-import {insertarVarias,leerRegistros} from './escritura';
+import {normalizar} from './conversion';
+import {insertarVarias,leerRegistros,porClave} from './escritura';
 import {tablas,type Fila,type Migracion} from './esquema';
 import type {Base,Respuesta} from './motor';
 import {adelantar} from './secuencias';
 import {registrarArchivosSoporte} from './funciones/soporte';
-import {ErrorDatos,type Contexto} from './tipos';
+import {ErrorDatos,type Contexto,type Sql,type Valor} from './tipos';
 
 export const migracionesOperacion:Migracion[]=[{nombre:'operacion_0001',sql:`
 create table _sg_operacion(clave text primary key,valor text not null) strict;
@@ -23,7 +25,11 @@ export const ORDEN_TABLAS:string[]=(()=>{
 })();
 
 export type Fase='vacia'|'importando'|'lista'|'activa';
-export interface Estado{fase:Fase;id?:string;avance?:Record<string,unknown>;diferencias?:number}
+export interface Estado{fase:Fase;id?:string;avance?:Record<string,unknown>;diferencias?:number;/** ISO */terminada?:string;activada?:string;origen?:'supabase'|'restauracion';abierta?:boolean}
+/** Una copia más vieja no se activa: hay que importar de nuevo. */
+export const VIGENCIA_COPIA=2*3600_000;
+/** Números que se saltan al importar, por si Supabase entregó alguno que la copia no muestra. */
+export const MARGEN_SECUENCIAS=100;
 const leer=<T>(ctx:Contexto,clave:string):T|null=>{const f=ctx.sql.exec<{valor:string}>('select valor from _sg_operacion where clave=?',clave).toArray()[0];return f?JSON.parse(f.valor) as T:null;};
 const guardar=(ctx:Contexto,clave:string,valor:unknown)=>void ctx.sql.exec('insert into _sg_operacion(clave,valor) values(?,?) on conflict(clave) do update set valor=excluded.valor',clave,JSON.stringify(valor));
 const estadoDe=(ctx:Contexto)=>leer<Estado>(ctx,'estado')??{fase:'vacia' as Fase};
@@ -38,9 +44,21 @@ const LOTE=4_000_000;
 
 const operaciones={
  fase(ctx:Contexto){return estadoDe(ctx).fase;},
- activar(ctx:Contexto){guardar(ctx,'estado',{fase:'activa'});},
+ /**
+  * Pone la base a servir. Repite aquí las condiciones de la orden para que valgan dentro de la transacción. La versión nueva
+  * del catálogo descarta las copias en caché que aún llevan direcciones de Supabase.
+  */
+ activar(ctx:Contexto){
+  const e=estadoDe(ctx),ya=ctx.ahora();
+  if(e.fase!=='lista')throw error('BASE_NO_LISTA');
+  if(e.diferencias!==0)throw error('BASE_CON_DIFERENCIAS');
+  if(!e.terminada||ya.getTime()-Date.parse(e.terminada)>=VIGENCIA_COPIA)throw error('COPIA_VENCIDA');
+  ctx.sql.exec('update catalogo_publico set version=?',crypto.randomUUID());
+  const activada=ya.toISOString();guardar(ctx,'estado',{fase:'activa',id:e.id,origen:e.origen,terminada:e.terminada,activada});return activada;
+ },
+ abrir(ctx:Contexto){if(!leer(ctx,'abierta'))guardar(ctx,'abierta',ctx.ahora().toISOString());},
  estado(ctx:Contexto){
-  return {...estadoDe(ctx),usuarios:contar(ctx,'auth_users'),tablas:Object.fromEntries(ORDEN_TABLAS.map(t=>[t,contar(ctx,t)]))};
+  return {...estadoDe(ctx),abierta:Boolean(leer(ctx,'abierta')),usuarios:contar(ctx,'auth_users'),tablas:Object.fromEntries(ORDEN_TABLAS.map(t=>[t,contar(ctx,t)]))};
  },
  /** Candado entre ejecuciones del cron; vence solo por si una se corta. */
  bloquear(ctx:Contexto,a:{dueno:string;segundos:number}){
@@ -51,7 +69,7 @@ const operaciones={
  liberar(ctx:Contexto,a:{dueno:string}){if(leer<{dueno:string}>(ctx,'candado')?.dueno===a.dueno)ctx.sql.exec("delete from _sg_operacion where clave='candado'");},
  /** Vacía la base y empieza. Las secuencias no se borran: un número entregado no se reutiliza. */
  iniciar(ctx:Contexto,a:{id:string;reemplazarActiva?:boolean}){
-  if(estadoDe(ctx).fase==='activa'&&!a.reemplazarActiva)throw error('BASE_ACTIVA');
+  if(leer(ctx,'abierta')&&!a.reemplazarActiva)throw error('BASE_ACTIVA');
   for(const t of [...ORDEN_TABLAS].reverse())ctx.sql.exec(`delete from ${t}`);
   for(const t of ['_sg_partes','_sg_archivos','historial_roles_clientes','auth_intentos','auth_usos','auth_sessions','auth_enlaces','auth_registros','auth_altas_factor','auth_mfa_factors','auth_identities','auth_users'])ctx.sql.exec(`delete from ${t}`);
   guardar(ctx,'estado',{fase:'importando',id:a.id,avance:{}});
@@ -68,15 +86,25 @@ const operaciones={
   avanzar(ctx,e,a.avance);
  },
  avanzar(ctx:Contexto,a:{id:string;avance:unknown}){avanzar(ctx,enCurso(ctx,a.id),a.avance);},
- secuencias(ctx:Contexto,a:{id:string;secuencias:Record<string,number>}){
+ /** Deja cada secuencia en lo más alto entre las filas y el last_value recibido, más el margen. Repetirla no vuelve a sumarlo. */
+ secuencias(ctx:Contexto,a:{id:string;secuencias?:Record<string,number>}){
   enCurso(ctx,a.id);
-  const conocidas=new Set(Object.values(tablas).flatMap(t=>Object.values(t.columnas).map(c=>c.secuencia).filter(Boolean)));
-  for(const [nombre,ultimo] of Object.entries(a.secuencias)){if(!conocidas.has(nombre)||!Number.isSafeInteger(ultimo)||ultimo<0)throw error('SECUENCIA_DESCONOCIDA');adelantar(ctx.sql,nombre,ultimo);}
+  const altas=new Map<string,number>();
+  for(const [tabla,t] of Object.entries(tablas))for(const [columna,c] of Object.entries(t.columnas))if(c.secuencia)
+   altas.set(c.secuencia,Math.max(altas.get(c.secuencia)??0,Number(ctx.sql.exec<{n:number|null}>(`select max(${columna}) as n from ${tabla}`).one().n??0)));
+  for(const [nombre,ultimo] of Object.entries(a.secuencias??{})){if(!altas.has(nombre)||!Number.isSafeInteger(ultimo)||ultimo<0)throw error('SECUENCIA_DESCONOCIDA');altas.set(nombre,Math.max(altas.get(nombre)!,ultimo));}
+  for(const [nombre,ultimo] of altas)adelantar(ctx.sql,nombre,ultimo+MARGEN_SECUENCIAS);
  },
  administradores_sin_confirmar(ctx:Contexto){
   return ctx.sql.exec<{id:string}>("select p.id from perfiles p left join auth_users u on u.id=p.id where p.rol='administrador' and u.email_confirmed_at is null order by p.id").toArray().map(f=>f.id);
  },
- terminar(ctx:Contexto,a:{id:string;diferencias:number}){enCurso(ctx,a.id);guardar(ctx,'estado',{fase:'lista',id:a.id,diferencias:a.diferencias});},
+ terminar(ctx:Contexto,a:{id:string;diferencias:number;origen?:'supabase'|'restauracion'}){enCurso(ctx,a.id);guardar(ctx,'estado',{fase:'lista',id:a.id,diferencias:a.diferencias,origen:a.origen??'supabase',terminada:ctx.ahora().toISOString()});},
+ contar(ctx:Contexto,a:{tabla:string}){return contar(ctx,tablaValida(a.tabla));},
+ /** Para comparar por bloques: las filas con esas llaves (en el orden de la clave primaria); la que falta se omite. */
+ filas_por_clave(ctx:Contexto,a:{tabla:string;claves:unknown[][]}){
+  const tabla=tablaValida(a.tabla),{clave}=tablas[tabla];
+  return a.claves.flatMap(v=>porClave(ctx,tabla,clave,Object.fromEntries(clave.map((c,i)=>[c,normalizar(tablas[tabla].columnas[c].tipo,v[i])]))).map(r=>({...r.fila})));
+ },
  exportar_filas(ctx:Contexto,a:{tabla:string;despuesDe?:number;limite?:number}){
   const registros=leerRegistros(ctx,tablaValida(a.tabla),'rowid>?',[a.despuesDe??Number.MIN_SAFE_INTEGER],`order by rowid limit ${Math.min(500,Math.max(1,Math.trunc(a.limite??500)))}`);
   const filas:Fila[]=[];let largo=0,ultimo=a.despuesDe??null;
@@ -106,14 +134,44 @@ export function operar(base:Base,nombre:string,args:unknown={}):unknown{
  const inicio=(base.ahora??(()=>new Date()))(),ctx:Contexto={sql:base.sql,identidad:{rol:'servicio'},ahora:()=>new Date(inicio)};
  return base.transaccion(()=>(operaciones as unknown as Record<string,(c:Contexto,a:unknown)=>unknown>)[nombre](ctx,args));
 }
-const OCUPADA:Respuesta={data:null,error:{code:'BASE_EN_IMPORTACION',message:'BASE_EN_IMPORTACION',details:null,hint:null},count:null,status:503};
+const rechazo=(code:string):Respuesta=>({data:null,error:{code,message:code,details:null,hint:null},count:null,status:503});
 /**
- * Puerta de las llamadas de la app. Mientras se importa devuelve la respuesta de rechazo; con SG_DATOS=cloudflare,
- * la primera escritura marca la base como activa, aunque después se vuelva a supabase.
+ * Puerta de las llamadas de la app: respuesta de rechazo, o null si puede pasar. Con SG_DATOS=cloudflare solo sirve una base
+ * activada por orden; una vacía, a medias o sin activar se rechaza y nunca se activa sola. La primera escritura sin pausa la abre.
  */
-export function puerta(base:Base,modo:string|undefined,escribe:boolean):Respuesta|null{
- const fase=(operar(base,'fase') as Fase);
- if(fase==='importando')return OCUPADA;
- if(modo==='cloudflare'&&escribe&&fase!=='activa')operar(base,'activar');
+export function puerta(base:Base,modo:string|undefined,escribe:boolean,pausa=false):Respuesta|null{
+ const fase=operar(base,'fase') as Fase;
+ if(fase==='importando'||modo==='cloudflare'&&fase!=='activa')return rechazo('BASE_EN_IMPORTACION');
+ if(modo==='cloudflare'&&escribe&&!pausa)operar(base,'abrir');
  return null;
+}
+
+/** Con la pausa puesta, la misma base pero sin poder escribir: cualquier sentencia que no sea de lectura deshace la llamada. */
+export function soloLectura(base:Base):Base{
+ const sql:Sql={exec<T extends Record<string,unknown>>(consulta:string,...parametros:Valor[]){
+  // Los textos van aparte como parámetros o entre comillas simples: se quitan antes de buscar verbos.
+  if(!/^\s*(select|with)\b/i.test(consulta)||/\b(insert|update|delete|replace\s+into)\b/i.test(consulta.replace(/'[^']*'/g,"''")))throw new ErrorDatos(PAUSA,PAUSA);
+  return base.sql.exec<T>(consulta,...parametros);
+ }};
+ return {...base,sql};
+}
+export const PAUSA='SG_PAUSA';
+/** Funciones que sí corren en pausa: un administrador con doble factor autoriza el alta de otro. Solo escriben datos de cuentas. */
+export const FUNCIONES_EN_PAUSA=['permitir_alta_factor'];
+const CUENTAS_EN_PAUSA=['cuentas_consumir','cuentas_sesion','cuentas_salir','cuentas_preparar_ingreso','cuentas_completar_ingreso','cuentas_crear_enlace','cuentas_usar_enlace','cuentas_autorizar_clave','cuentas_cambiar_clave','cuentas_crear_factor','cuentas_preparar_factor','cuentas_verificar_factor','cuentas_quitar_factor','cuentas_admin_ver'];
+/**
+ * Cuentas durante la pausa: los administradores crean su contraseña, entran y registran su doble factor; nadie más cambia nada.
+ * Para un correo que no es de administrador la solicitud corre igual pero sin cupo de envío: la respuesta no lo distingue.
+ */
+export function cuentasEnPausa<T>(base:Base,nombre:string,args:T):T{
+ if(!CUENTAS_EN_PAUSA.includes(nombre))throw new Error(PAUSA);
+ const a=args as {correo?:string;tipo?:string;sesion?:string|null;usuario?:string};
+ const administrador=(donde:string,valor:string)=>base.transaccion(()=>base.sql.exec(`select 1 as x from auth_users u join perfiles p on p.id=u.id where p.rol='administrador' and p.activo=1 and u.deleted_at is null and ${donde}`,valor).toArray().length>0);
+ if(nombre==='cuentas_crear_enlace'){
+  if(a.tipo!=='recovery')throw new Error(PAUSA);
+  return administrador('lower(u.email)=?',a.correo??'')?args:{...args,envio:{todas:[],alguna:[]}};
+ }
+ if(nombre==='cuentas_completar_ingreso'&&!administrador('u.id=?',a.usuario??''))throw new Error(PAUSA);
+ if(['cuentas_cambiar_clave','cuentas_crear_factor','cuentas_quitar_factor'].includes(nombre)&&!administrador('u.id=(select user_id from auth_sessions where token_hash=?)',a.sesion??''))throw new Error(PAUSA);
+ return args;
 }
