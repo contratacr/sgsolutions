@@ -1,0 +1,93 @@
+// El circuito completo en workerd (miniflare): orden privada en R2, importación a BaseSG, comparación, ruta pública,
+// respaldo desde BaseSG y restauración. Supabase es el simulado, por loopback a través de outboundService.
+import assert from 'node:assert/strict';
+import {generateKeyPairSync} from 'node:crypto';
+import {build} from 'esbuild';
+import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
+import {abrir} from '../../scripts/respaldo/abrir.mjs';
+import {sembrar,supabaseSimulado} from './importar-ayuda.mjs';
+
+// worker.mjs real; solo se sustituye la aplicación de OpenNext.
+const {outputFiles:[codigo]}=await build({entryPoints:[new URL('../../worker.mjs',import.meta.url).pathname],bundle:true,write:false,format:'esm',target:'es2022',conditions:['workerd','worker','browser'],
+ external:['cloudflare:workers','node:*'],logLevel:'error',plugins:[{name:'sin-app',setup(b){b.onResolve({filter:/\.open-next/},()=>({path:'app',namespace:'app'}));b.onLoad({filter:/.*/,namespace:'app'},()=>({contents:'export default {fetch:async()=>new Response("app",{status:418})}'}));}}]});
+const sonda=`import w,{BaseSG} from './w.js';export {BaseSG};export default {async fetch(req,env,ctx){
+ const u=new URL(req.url);
+ if(u.pathname==='/__cron'){const tareas=[];w.scheduled({cron:u.searchParams.get('c')},env,{waitUntil:p=>tareas.push(p)});await Promise.all(tareas);return new Response('ok');}
+ if(u.pathname==='/__operar'){const {n,a}=await req.json();return Response.json(await env.BASE_SG.get(env.BASE_SG.idFromName('principal')).operar(n,a)??null);}
+ return w.fetch(req,env,ctx);}}`;
+const s=await supabaseSimulado();sembrar(s);
+const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:2048,publicKeyEncoding:{type:'spki',format:'der'},privateKeyEncoding:{type:'pkcs8',format:'pem'}});
+const crear=extra=>new Miniflare(convertV4MiniflareOptions({cf:false,modules:[{type:'ESModule',path:'sonda.js',contents:sonda},{type:'ESModule',path:'w.js',contents:codigo.text}],compatibilityDate:'2026-09-09',compatibilityFlags:['nodejs_compat'],
+ r2Buckets:['ARCHIVOS','RESPALDOS'],durableObjects:{BASE_SG:{className:'BaseSG',useSQLite:true}},bindings:{SG_ENTORNO:'produccion',SUPABASE_URL:s.url,SUPABASE_SERVICE_ROLE_KEY:'llave-ficticia',...extra},
+ outboundService:async req=>{const u=new URL(req.url);assert.equal(u.origin,s.url,'sin red fuera del simulado');const r=await fetch(req.url,{method:req.method,headers:Object.fromEntries(req.headers),body:['GET','HEAD'].includes(req.method)?undefined:await req.text()});return new Response(await r.arrayBuffer(),{status:r.status,headers:{'content-type':r.headers.get('content-type')??'application/octet-stream'}});}}));
+const mf=crear({});
+try{
+ const r2=await mf.getR2Bucket('ARCHIVOS');
+ const cron=()=>mf.dispatchFetch('http://local/__cron?c=*/15+*+*+*+*');
+ const operar=async(n,a)=>(await mf.dispatchFetch('http://local/__operar',{method:'POST',body:JSON.stringify({n,a})})).json();
+ const ordenar=async orden=>{await r2.put('_operacion/orden.json',JSON.stringify(orden));for(let i=0;i<20;i++){await cron();if(!await r2.head('_operacion/orden.json'))break;}return JSON.parse(await (await r2.get(`_operacion/resultados/${orden.id}.json`)).text());};
+
+ const r=await ordenar({id:'ensayo-1',accion:'importar',secuencias:{asesoria_numero_seq:50}});
+ assert.equal(r.resultado,'lista',JSON.stringify(r));
+ assert.doesNotMatch(JSON.stringify(r),/ejemplo\.test|Ficticia|llave-ficticia/);
+ const estado=await operar('estado');
+ assert.deepEqual([estado.fase,estado.usuarios,estado.tablas.estadisticas_diarias],['lista',2,450]);
+ // Repetir el id no vuelve a ejecutar.
+ s.datos.pedidas.length=0;await r2.put('_operacion/orden.json',JSON.stringify({id:'ensayo-1',accion:'importar'}));await cron();
+ assert.equal(s.datos.pedidas.length,0);assert.equal(await r2.head('_operacion/orden.json'),null);
+ assert.equal((await ordenar({id:'comparar-1',accion:'comparar'})).resultado,'iguales');
+ assert.equal((await ordenar({id:'estado-1',accion:'estado'})).estado.fase,'lista');
+ await r2.put('_operacion/orden.json','{"id":"../x","accion":"borrar"}');await cron();
+ assert.match(await (await r2.get('_operacion/estado.json')).text(),/ORDEN_INVALIDA/);
+
+ const foto=await mf.dispatchFetch('http://local/imagenes/subidas/foto-0.webp');
+ assert.equal(foto.status,200);assert.equal((await foto.arrayBuffer()).byteLength,300);
+ assert.equal((await mf.dispatchFetch('http://local/tienda')).status,418);
+
+ // Respaldo desde BaseSG, mismo formato cifrado; restauración por la orden.
+ const {respaldar}=await import('../../respaldo/respaldo.mjs');
+ const respaldos=await mf.getR2Bucket('RESPALDOS'),namespace=await mf.getDurableObjectNamespace('BASE_SG');
+ const env={SG_DATOS:'cloudflare',RESPALDOS:respaldos,ARCHIVOS:r2,BASE_SG:namespace};
+ assert.equal(await respaldar(env,{ahora:new Date('2026-12-30T10:00:00Z'),clave:publicKey.toString('base64'),pedir:()=>{throw new Error('sin red');}}),'hecho');
+ const claro=async llave=>abrir(Buffer.from(await (await respaldos.get(llave)).arrayBuffer()),privateKey);
+ const manifiesto=JSON.parse(await claro('base/2026-12-30/manifiesto.cifrado'));
+ assert.equal(manifiesto.tablas.estadisticas_diarias,450);assert.equal(manifiesto.usuarios,2);assert.equal(manifiesto.archivos.length,4);
+ const usuarios=(await claro('base/2026-12-30/usuarios.cifrado')).toString();
+ assert.match(usuarios,/sub-ficticio-1/);assert.doesNotMatch(usuarios,/"clave"|secreto|token|password/);
+
+ for(const t of Object.keys(manifiesto.tablas))await r2.put(`_operacion/restauracion/tablas/${t}.json`,await claro(`base/2026-12-30/tablas/${t}.cifrado`));
+ await r2.put('_operacion/restauracion/usuarios.json',usuarios);
+ // La fuente ya no debe hacer falta: cambiarla no afecta a lo restaurado.
+ s.datos.tablas={};s.datos.pedidas.length=0;
+ const vuelta=await ordenar({id:'restaurar-1',accion:'restaurar'});
+ assert.equal(vuelta.resultado,'lista',JSON.stringify(vuelta));assert.equal(s.datos.pedidas.length,0);
+ assert.equal((await operar('estado')).tablas.estadisticas_diarias,450);
+ assert.equal((await r2.list({prefix:'_operacion/restauracion/'})).objects.length,0,'se borra la copia en claro');
+ console.log('Worker completo: orden privada, importación, comparación, ruta pública, respaldo y restauración aprobados.');
+}finally{await mf.dispose();}
+
+// Con SG_DATOS=cloudflare una orden de importar se rechaza sin tocar nada.
+const activa=crear({SG_DATOS:'cloudflare'});
+try{
+ const r2=await activa.getR2Bucket('ARCHIVOS');s.datos.pedidas.length=0;
+ await r2.put('_operacion/orden.json','{"id":"tarde","accion":"importar"}');
+ await activa.dispatchFetch('http://local/__cron?c=*/15+*+*+*+*');
+ assert.match(await (await r2.get('_operacion/resultados/tarde.json')).text(),/BASE_ACTIVA/);assert.equal(s.datos.pedidas.length,0);
+ console.log('Base activa: la orden de importar se rechaza.');
+}finally{await activa.dispose();await s.cerrar();}
+// Orden del permiso de doble factor: valida el uuid y no escribe datos personales.
+{
+ const {atenderOrden,OPERACION_PERMISO_FACTOR}=await import('../../datos/ordenes');
+ const llamadas=[],guardado=new Map();
+ const r2={get:async k=>guardado.has(k)?{text:async()=>guardado.get(k)}:null,head:async k=>guardado.has(k)?{}:null,put:async(k,v)=>void guardado.set(k,v),delete:async k=>void guardado.delete(k)};
+ const env={ARCHIVOS:r2,BASE_SG:{idFromName:()=>1,get:()=>({operar:async()=>true,cuentas:async(n,a)=>{llamadas.push([n,a]);}})}};
+ const usuario='00000000-0000-4000-8000-000000000001';
+ guardado.set('_operacion/orden.json',JSON.stringify({id:'f-1',accion:'permitir-factor',usuario}));
+ assert.equal(await atenderOrden(env),'hecho');
+ assert.deepEqual(llamadas,[[OPERACION_PERMISO_FACTOR,{usuario,segundos:1800}]]);
+ assert.doesNotMatch(guardado.get('_operacion/resultados/f-1.json'),new RegExp(usuario));
+ guardado.set('_operacion/orden.json',JSON.stringify({id:'f-2',accion:'permitir-factor',usuario:'admin@ejemplo.test'}));
+ assert.equal(await atenderOrden(env),'rechazada');assert.equal(llamadas.length,1);
+ assert.doesNotMatch(guardado.get('_operacion/resultados/f-2.json'),/ejemplo/);
+ console.log('Permiso de doble factor: punto de llamada aprobado (la operación la aporta datos/cuentas).');
+}
