@@ -1,5 +1,6 @@
 // Funciones SQL que dependían de `auth`, con el mismo nombre, argumentos, resultado y errores que en supabase/migrations.
 // No había disparadores sobre auth.users: crear una cuenta nunca crea un perfil; los perfiles nacen en gestionar_acceso_usuario.
+import {actualizar,insertar,insertarOActualizar} from '../escritura';
 import {ErrorDatos,fechaTexto,type Contexto,type Funcion,type Valor} from '../tipos';
 const fila=<T>(ctx:Contexto,consulta:string,...p:Valor[])=>ctx.sql.exec(consulta,...p).toArray()[0] as T|undefined;
 const yo=(ctx:Contexto)=>ctx.identidad.rol==='usuario'?ctx.identidad.usuarioId:null;
@@ -9,11 +10,6 @@ const sinPermiso=()=>new ErrorDatos('42501','SIN_PERMISO');
 const vigente="u.deleted_at is null and (u.banned_until is null or u.banned_until<=?) and coalesce(e.estado,'activo')='activo'";
 const nombreSql="coalesce(u.raw_user_meta_data->>'nombre_completo',u.raw_user_meta_data->>'full_name','')";
 const cortar=(v:string,n:number)=>[...v].slice(0,n).join('');
-function uuid(v:unknown){
- if(v===null||v===undefined)return null;
- if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(v)))throw new ErrorDatos('22P02',`invalid input syntax for type uuid: "${v}"`);
- return String(v).toLowerCase();
-}
 export function esAdministradorIdentificado(ctx:Contexto){
  const id=yo(ctx);
  return !!id&&!!fila(ctx,`select 1 x from perfiles p join auth_users u on u.id=p.id left join estado_cuentas_usuario e on e.usuario_id=u.id where p.id=? and p.activo=1 and p.rol='administrador' and ${vigente}`,id,ya(ctx));
@@ -28,20 +24,14 @@ export function cuentaHabilitada(ctx:Contexto){
  return !!id&&!!fila(ctx,`select 1 x from auth_users u left join estado_cuentas_usuario e on e.usuario_id=u.id where u.id=? and ${vigente}`,id,ya(ctx));
 }
 const exigirAdmin=(ctx:Contexto)=>{if(!esAdministradorActivo(ctx))throw sinPermiso();};
-const auditar=(ctx:Contexto,usuario:string|null,accion:string)=>{
- if(!usuario)throw new ErrorDatos('23502','null value in column "usuario_id" of relation "gestiones_usuarios" violates not-null constraint');
- ctx.sql.exec('insert into gestiones_usuarios(usuario_id,actor_id,accion,creado_en) values(?,?,?,?)',usuario,yo(ctx),accion,ya(ctx));
-};
-
-const funciones:Record<string,Funcion>={
- es_administrador_identificado:esAdministradorIdentificado,
- es_administrador_activo:esAdministradorActivo,
- cuenta_habilitada:cuentaHabilitada,
+const auditar=(ctx:Contexto,usuario_id:unknown,accion:unknown)=>insertar(ctx,'gestiones_usuarios',{usuario_id,actor_id:yo(ctx),accion});
+/** Los argumentos llegan ya convertidos por llamarFuncion, que además niega el acceso anónimo. */
+export const funcionesCuentas:Record<string,Funcion>={
  estado_mfa_administradores(ctx){
   exigirAdmin(ctx);
   return Object.fromEntries(ctx.sql.exec<{id:string;listo:number}>("select p.id,exists(select 1 from auth_mfa_factors f where f.user_id=p.id and f.factor_type='totp' and f.status='verified') listo from perfiles p where p.rol='administrador' and p.activo=1").toArray().map(f=>[f.id,!!f.listo]));
  },
- listar_usuarios_panel(ctx,{busqueda,pagina=1,filtro}){
+ listar_usuarios_panel(ctx,{busqueda,pagina,filtro}){
   exigirAdmin(ctx);
   const vista=filtro??'todos',n=pagina as number;
   if(!Number.isInteger(n)||n<1||n>100000||!['todos','administradores','clientes','bloqueados','sin_confirmar'].includes(String(vista)))throw fallo('DATOS_INVALIDOS');
@@ -59,13 +49,13 @@ const funciones:Record<string,Funcion>={
  },
  gestionar_acceso_usuario(ctx,args){
   exigirAdmin(ctx);
-  const usuario=uuid(args.usuario),accion=args.accion as string,rol=(args.nuevo_rol??null) as string|null,version=args.version_esperada;
-  if(!['rol','bloquear','desbloquear','eliminar'].includes(accion)||version===null||version===undefined)throw fallo('DATOS_INVALIDOS');
+  const usuario=args.usuario as string|null,accion=args.accion as string,rol=(args.nuevo_rol??null) as string|null,version=args.version_esperada as number|null;
+  if(!['rol','bloquear','desbloquear','eliminar'].includes(accion)||version===null)throw fallo('DATOS_INVALIDOS');
   const u=fila<{confirmado:number;vetado:number;nombre:string}>(ctx,"select u.email_confirmed_at is not null confirmado,coalesce(u.banned_until>?,0) vetado,coalesce(nullif(u.raw_user_meta_data->>'nombre_completo',''),nullif(u.raw_user_meta_data->>'full_name',''),u.email,'Usuario') nombre from auth_users u where u.id=? and u.deleted_at is null",ya(ctx),usuario);
   if(!u||!usuario)throw fallo('USUARIO_NO_EXISTE');
   const perfil=fila<{rol:string;activo:number}>(ctx,'select rol,activo from perfiles where id=?',usuario),anterior=perfil?.activo?perfil.rol:'sin_acceso';
   const estado=fila<{estado:string;version:number}>(ctx,'select estado,version from estado_cuentas_usuario where usuario_id=?',usuario)??{estado:'activo',version:0};
-  if(estado.version!==Number(version))throw fallo('CONFLICTO');
+  if(estado.version!==version)throw fallo('CONFLICTO');
   if(accion==='rol'&&rol!=='sin_acceso'&&rol!=='administrador')throw fallo('DATOS_INVALIDOS');
   const quita=accion==='bloquear'||accion==='eliminar'||accion==='rol'&&rol!=='administrador';
   if(usuario===yo(ctx)&&quita)throw fallo('PROPIA_CUENTA');
@@ -74,20 +64,20 @@ const funciones:Record<string,Funcion>={
   if(accion==='rol'){
    if(rol==='administrador'){
     if(estado.estado!=='activo'||!u.confirmado||u.vetado)throw fallo('CONFIRMACION_REQUERIDA');
-    ctx.sql.exec("insert into perfiles(id,nombre,rol,activo,creado_en) values(?,?,'administrador',1,?) on conflict(id) do update set rol=excluded.rol,activo=1",usuario,cortar(u.nombre,150),ya(ctx));
-   }else ctx.sql.exec('update perfiles set activo=0 where id=?',usuario);
-  }else if(accion!=='desbloquear')ctx.sql.exec('update perfiles set activo=0 where id=?',usuario);
+    insertarOActualizar(ctx,'perfiles',{id:usuario,nombre:cortar(u.nombre,150),rol,activo:true},undefined,()=>({rol,activo:true}));
+   }else actualizar(ctx,'perfiles',{activo:false},'id=?',usuario);
+  }else if(accion!=='desbloquear')actualizar(ctx,'perfiles',{activo:false},'id=?',usuario);
   const nuevo=accion==='bloquear'?'bloqueado':accion==='eliminar'?'eliminando':accion==='desbloquear'?'activo':estado.estado;
-  ctx.sql.exec('insert into estado_cuentas_usuario(usuario_id,estado,version) values(?,?,?) on conflict(usuario_id) do update set estado=excluded.estado,version=excluded.version',usuario,nuevo,estado.version+1);
+  insertarOActualizar(ctx,'estado_cuentas_usuario',{usuario_id:usuario,estado:nuevo,version:estado.version+1});
   auditar(ctx,usuario,accion==='eliminar'?'eliminacion_solicitada':accion);return null;
  },
  registrar_gestion_usuario(ctx,{usuario,accion}){
   exigirAdmin(ctx);
   if(!['perfil','correo','recuperacion','confirmacion','eliminado'].includes(String(accion)))throw fallo('DATOS_INVALIDOS');
-  auditar(ctx,uuid(usuario),String(accion));return null;
+  auditar(ctx,usuario,accion);return null;
  },
  historial_gestion_usuario(ctx,{usuario}){
-  exigirAdmin(ctx);const actor="coalesce(u.raw_user_meta_data->>'nombre_completo',u.email,'') actor",id=uuid(usuario);
+  exigirAdmin(ctx);const actor="coalesce(u.raw_user_meta_data->>'nombre_completo',u.email,'') actor",id=usuario as string|null;
   return ctx.sql.exec(`select accion,creado_en,actor from (
    select g.accion,g.creado_en,${actor},g.id orden from gestiones_usuarios g left join auth_users u on u.id=g.actor_id where g.usuario_id=?
    union all select 'tipo_cliente',h.creado_en,${actor},h.id from historial_roles_clientes h left join auth_users u on u.id=h.asignado_por where h.usuario_id=?
@@ -100,12 +90,7 @@ const funciones:Record<string,Funcion>={
   if(fila(ctx,"select 1 x from perfiles where id=? and activo=1 and rol='administrador'",id))throw negar('ADMIN_PROTEGIDO');
   if(!u.last_sign_in_at||u.last_sign_in_at<fechaTexto(new Date(ctx.ahora().getTime()-15*60000)))throw negar('REAUTENTICAR');
   if(!cuentaHabilitada(ctx))throw negar('SIN_SESION');
-  ctx.sql.exec("insert into estado_cuentas_usuario(usuario_id,estado,version) values(?,'bloqueado',1) on conflict(usuario_id) do update set estado='bloqueado',version=estado_cuentas_usuario.version+1",id);
+  insertarOActualizar(ctx,'estado_cuentas_usuario',{usuario_id:id,estado:'bloqueado',version:1},undefined,e=>({estado:'bloqueado',version:Number(e.version)+1}));
   auditar(ctx,id,'bloquear');return null;
  }
 };
-/** Igual que los `revoke ... from public,anon`: sin sesión no se ejecutan. */
-export const funcionesCuentas:Record<string,Funcion>=Object.fromEntries(Object.entries(funciones).map(([nombre,f])=>[nombre,(ctx,args)=>{
- if(ctx.identidad.rol==='anon')throw new ErrorDatos('42501',`permission denied for function ${nombre}`);
- return f(ctx,args);
-}]));

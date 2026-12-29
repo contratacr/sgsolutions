@@ -41,6 +41,22 @@ La fuente de verdad del comportamiento es `supabase/migrations/` (gana la últim
 4. Ventana corta sin escrituras: importación final, comparación, cambio de bandera.
 5. Los 5 administradores crean contraseña nueva y registran de nuevo el doble factor.
 
+## Cuentas (`datos/cuentas/`)
+
+Lógica completa y probada, sin conectar a la aplicación. `src/lib/datos/cuenta-cliente.ts` ofrece `crearAuth` (equivale a `cliente.auth`) y `crearAuthAdmin` (equivale a `clienteGestionUsuarios()`).
+
+Para conectar, detrás de `SG_DATOS`:
+
+1. `datos/objeto.ts`: sumar `...migracionesCuentas` a sus migraciones y un método `cuentas(nombre,args){return ejecutarCuentas(this.base,nombre,args);}`.
+2. Crear el servicio con `crearServicioCuentas({llamar,llave:SG_CUENTAS_LLAVE,origen:PEDIDOS_ORIGEN_PUBLICO,enviar:enviarCorreoCuenta,despues:after,google})`, donde `llamar` es ese método, y el cliente de datos con `auth.identidad`.
+3. `src/app/cuenta/confirmar/route.ts`: pasar también el `state` (`exchangeCodeForSession(codigo,state)`). `src/proxy.ts` ya no necesita renovar nada. `proveedoresCuenta` devuelve `google` si hay cliente configurado y `facebook:false`.
+4. IP: solo `cf-connecting-ip`.
+5. Administradores importados: `inviteUserByEmail` envía el enlace a `/admin/activar`; allí crean la contraseña, entran y registran el doble factor.
+
+Reglas que difieren de Supabase: la sesión normal vence a los 30 días sin uso (90 como máximo) y la del panel a 1 día sin uso (7 como máximo); la contraseña solo se cambia desde un enlace de correo reciente o con doble factor; la clave del registro queda pendiente hasta confirmar el código en el mismo navegador; Google se vincula por correo solo si administra ese buzón y nunca a un administrador (hay que importar sus identidades).
+
+Pruebas: `node --import tsx --test tests/datos/cuentas-*.mjs`.
+
 ## Reparto
 
 | Parte | Modelo |

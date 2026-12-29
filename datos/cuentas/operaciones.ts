@@ -1,6 +1,8 @@
 // Pasos síncronos (una transacción cada uno) de cuentas y sesiones. Solo los llama el servidor (rol servicio):
 // el trabajo costoso (scrypt, red, correo) ocurre antes o después, en servicio.ts.
 // Un rechazo se devuelve como {error}, no se lanza: así el conteo de intentos no se revierte.
+import {normalizar} from '../conversion';
+import {alBorrarUsuario} from '../escritura';
 import {ErrorDatos,fechaTexto,type Contexto,type Identidad,type Valor} from '../tipos';
 export type Metodo='clave'|'google'|'codigo'|'recuperacion'|'invitacion';
 export type UsuarioAuth={id:string;aud:'authenticated';role:'authenticated';email?:string;email_confirmed_at?:string;last_sign_in_at?:string;banned_until?:string;created_at:string;user_metadata:Record<string,unknown>;app_metadata:{provider:string;providers:string[]}};
@@ -287,7 +289,9 @@ const operaciones={
   return {usuario:verUsuario(ctx,usuarioPorId(ctx,u.id)!)};
  },
  cuentas_admin_borrar(ctx:Contexto,a:{usuario:string}):Fallo|{ok:true}{
-  return ctx.sql.exec('delete from auth_users where id=? returning id',a.usuario).toArray().length?{ok:true}:{error:'user_not_found'};
+  if(!usuarioPorId(ctx,a.usuario))return {error:'user_not_found'};
+  alBorrarUsuario(ctx,a.usuario);// Pedidos y soporte se conservan sin dueño; perfil, favoritos y datos de compra se eliminan.
+  ctx.sql.exec('delete from auth_users where id=?',a.usuario);return {ok:true};
  },
  /** Recuperación supervisada: quita el doble factor y cierra todas las sesiones. */
  cuentas_admin_quitar_factor(ctx:Contexto,a:{usuario:string;factor:string}):Fallo|{correo:string|null;idioma:'es'|'en'}{
@@ -297,16 +301,9 @@ const operaciones={
  },
  /** Conserva los uuid. Sin claves ni factores: cada persona los crea de nuevo. Repetirla no pisa lo ya creado. */
  cuentas_importar(ctx:Contexto,a:{usuarios:{id:string;email:string|null;raw_user_meta_data?:Record<string,unknown>|null;email_confirmed_at?:string|null;last_sign_in_at?:string|null;banned_until?:string|null;created_at:string}[];identidades?:{sub:string;user_id:string;email?:string|null;created_at:string}[]}){
-  const uuid=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/,fecha=(v:string|null|undefined)=>{
-   if(!v)return null;
-   const m=/^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d:\d\d)(?:\.(\d{1,6}))?(?:Z|\+00(?::?00)?)$/.exec(v);if(!m)throw new ErrorDatos('22007','FECHA_INVALIDA');
-   return `${m[1]}T${m[2]}.${(m[3]??'').padEnd(6,'0')}+00:00`;
-  };
-  for(const u of a.usuarios){
-   const id=u.id.toLowerCase();if(!uuid.test(id))throw new ErrorDatos('22P02','USUARIO_INVALIDO');
-   ctx.sql.exec('insert into auth_users(id,email,raw_user_meta_data,email_confirmed_at,last_sign_in_at,banned_until,created_at) values(?,?,?,?,?,?,?) on conflict(id) do nothing',id,u.email?.toLowerCase()??null,JSON.stringify(u.raw_user_meta_data??{}),fecha(u.email_confirmed_at),fecha(u.last_sign_in_at),fecha(u.banned_until),fecha(u.created_at));
-  }
-  for(const i of a.identidades??[])ctx.sql.exec("insert into auth_identities values('google',?,?,?,?) on conflict(proveedor,sub) do nothing",i.sub,i.user_id.toLowerCase(),i.email?.toLowerCase()??null,fecha(i.created_at));
+  const fecha=(v:string|null|undefined)=>normalizar('fecha',v) as string|null;
+  for(const u of a.usuarios)ctx.sql.exec('insert into auth_users(id,email,raw_user_meta_data,email_confirmed_at,last_sign_in_at,banned_until,created_at) values(?,?,?,?,?,?,?) on conflict(id) do nothing',normalizar('uuid',u.id) as string,u.email?.toLowerCase()??null,JSON.stringify(u.raw_user_meta_data??{}),fecha(u.email_confirmed_at),fecha(u.last_sign_in_at),fecha(u.banned_until),fecha(u.created_at));
+  for(const i of a.identidades??[])ctx.sql.exec("insert into auth_identities values('google',?,?,?,?) on conflict(proveedor,sub) do nothing",i.sub,normalizar('uuid',i.user_id) as string,i.email?.toLowerCase()??null,fecha(i.created_at));
   return {usuarios:una<{n:number}>(ctx,'select count(*) n from auth_users')!.n,identidades:una<{n:number}>(ctx,'select count(*) n from auth_identities')!.n};
  }
 };
@@ -316,3 +313,6 @@ export const operacionesCuentas=Object.fromEntries(Object.entries(operaciones).m
  if(ctx.identidad.rol!=='servicio')throw new ErrorDatos('42501',`permission denied for function ${nombre}`);
  return (f as (c:Contexto,a:never)=>unknown)(ctx,args as never);
 }])) as {[K in keyof Operaciones]:(ctx:Contexto,args:Record<string,unknown>)=>ReturnType<Operaciones[K]>};
+/** Preguntas del núcleo (datos/enganche.ts). */
+export const existeUsuario=(ctx:Contexto,id:string)=>!!una(ctx,'select 1 x from auth_users where id=?',id);
+export const correoConfirmado=(ctx:Contexto,id:string)=>una<{email:string|null}>(ctx,'select email from auth_users where id=? and deleted_at is null and email_confirmed_at is not null',id)?.email??null;

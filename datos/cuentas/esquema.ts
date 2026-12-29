@@ -1,7 +1,9 @@
+import type {Migracion} from '../esquema';
 // Tablas de identidad (sustituyen al esquema `auth` de Supabase). Las que existían conservan los nombres
 // de tabla y columna (auth.users → auth_users) para que portar el SQL sea directo.
+// historial_roles_clientes es el archivo sg_archivo.historial_roles_clientes, que aún lee historial_gestion_usuario.
 // Nunca se guardan contraseñas, códigos ni tokens en claro: solo resúmenes o texto cifrado.
-export const migracionesCuentas=[`
+export const migracionesCuentas:Migracion[]=[{nombre:'cuentas_0001',sql:`
 create table auth_users(
  id text primary key,
  email text,
@@ -79,4 +81,13 @@ create table auth_intentos(clave text primary key,cuenta integer not null,vence_
 create index auth_intentos_vence on auth_intentos(vence_en);
 create table auth_usos(hash text primary key,pendiente integer not null default 0,vence_en text not null) strict;
 create index auth_usos_vence on auth_usos(vence_en);
-`];
+create table historial_roles_clientes(
+ id integer primary key,
+ usuario_id text not null,
+ rol_anterior text not null,
+ rol_nuevo text not null,
+ asignado_por text not null,
+ creado_en text not null
+) strict;
+create index historial_roles_clientes_usuario on historial_roles_clientes(usuario_id);
+`}];

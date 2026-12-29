@@ -75,7 +75,7 @@ test('un cliente con aal2 no es administrador; una identidad aal2 falsa tampoco 
 });
 test('importar otra vez no pisa claves; uuid o fecha inválidos se rechazan',async()=>{
  const {e,n}=await admin();await activar(e,n);await e.importar([{id:id(1),email:CORREO}]);assert.equal((await entrar(n)).error,null);assert.equal(codigo(await e.admin.admin.inviteUserByEmail(CORREO)),'over_email_send_rate_limit');e.avanzar(61);assert.equal(codigo(await e.admin.admin.inviteUserByEmail(CORREO)),'email_exists','con clave ya no se invita');
- await assert.rejects(()=>e.importar([{id:'1',email:'x@example.com'}]),/USUARIO_INVALIDO/);await assert.rejects(()=>e.importar([{id:id(8),email:'x@example.com',created_at:'ayer'}]),/FECHA_INVALIDA/);
+ await assert.rejects(()=>e.importar([{id:'1',email:'x@example.com'}]),{code:'22P02'});await assert.rejects(()=>e.importar([{id:id(8),email:'x@example.com',created_at:'ayer'}]),{code:'22007'});
  await e.importar([{id:id(7),email:'f@example.com',created_at:'2026-01-02 03:04:05.12+00'}]);assert.equal(e.fila('select created_at c from auth_users where id=?',id(7)).c,'2026-01-02T03:04:05.120000+00:00');
 });
 });

@@ -1,6 +1,7 @@
 import medido,{describe} from 'node:test';import assert from 'node:assert/strict';
 import {CLAVE,entorno,id,ORIGEN} from './ayuda-cuentas.mjs';
 import {hashClave,verificarClave,crearLlaves} from '../../datos/cuentas/cripto.ts';
+import {cuentas} from '../../datos/enganche.ts';import {insertar} from '../../datos/escritura.ts';
 import {redIp} from '../../datos/cuentas/servicio.ts';
 import {correoCuenta} from '../../datos/cuentas/correo.ts';
 import vistas from '../../src/lib/email/cuenta-vistas.json' with {type:'json'};
@@ -24,7 +25,7 @@ test('registro, código, sesión opaca y cookie __Host-',async()=>{
  const r=await n.auth.verifyOtp({email:'ana@example.com',token:await e.codigo(),type:'email'});assert.equal(r.error,null);assert.equal(r.data.user.user_metadata.nombre_completo,'Ana');
  const [nombre,token,o]=n.puestas.find(p=>p[0]==='__Host-sg-sesion');assert.equal(nombre,'__Host-sg-sesion');assert.deepEqual(o,{httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:90*86400});assert.equal(Buffer.from(token,'base64url').length,32);
  const todo=JSON.stringify(['auth_users','auth_sessions','auth_registros'].map(t=>e.db.sql.exec('select * from '+t).toArray()));assert.ok(!todo.includes(token)&&!todo.includes(CLAVE));
- const u=(await n.auth.getUser()).data.user;assert.ok(u.email_confirmed_at&&u.last_sign_in_at);assert.equal((await n.auth.getSession()).data.session.user.id,u.id);assert.equal(n.rpc('cuenta_habilitada').data,true);
+ const u=(await n.auth.getUser()).data.user;assert.ok(u.email_confirmed_at&&u.last_sign_in_at);assert.equal((await n.auth.getSession()).data.session.user.id,u.id);assert.equal(n.rpc('cuenta_habilitada').data,true);assert.deepEqual([(await n.auth.identidad()).usuarioId,(await n.auth.identidad()).aal,(await e.navegador().auth.identidad()).rol],[u.id,'aal1','anon']);
  assert.equal(e.fila('select count(*) n from perfiles').n,0,'crear una cuenta no crea perfil');
 });
 test('el código se agota, vence y no sirve dos veces',async()=>{
@@ -110,13 +111,13 @@ test('suspendido, desactivado y eliminado',async()=>{
  assert.equal((await e.admin.admin.updateUserById(n.id,{ban_duration:'876000h'})).error,null);assert.equal((await n.auth.getUser()).data.user,null);assert.equal(codigo(await n.auth.signInWithPassword({email:'a@example.com',password:CLAVE})),'user_banned');assert.equal(codigo(await n.auth.signInWithPassword({email:'a@example.com',password:'Mala!12345'})),'invalid_credentials','el veto solo se informa a quien sabe la clave');
  await e.esperar();const antes=e.correos.length;await e.navegador().auth.resetPasswordForEmail('a@example.com');await e.esperar();assert.equal(e.correos.length,antes);
  await e.admin.admin.updateUserById(n.id,{ban_duration:'none'});assert.equal((await n.auth.signInWithPassword({email:'a@example.com',password:CLAVE})).error,null);
- assert.equal((await e.admin.admin.deleteUser(n.id)).error,null);assert.equal((await n.auth.getUser()).data.user,null);assert.equal(codigo(await e.admin.admin.getUserById(n.id)),'user_not_found');
+ const ctx={sql:e.db.sql,identidad:{rol:'servicio'},ahora:e.ahora};insertar(ctx,'favoritos',{usuario_id:n.id,producto_id:'manual-x'});assert.throws(()=>e.db.transaccion(()=>insertar(ctx,'favoritos',{usuario_id:id(404),producto_id:'manual-x'})),{code:'23503'});assert.equal(cuentas().correoConfirmado(ctx,n.id),'a@example.com');
+ assert.equal((await e.admin.admin.deleteUser(n.id)).error,null);assert.equal(e.fila('select count(*) n from favoritos').n,0);assert.equal(cuentas().correoConfirmado(ctx,n.id),null);assert.equal((await n.auth.getUser()).data.user,null);assert.equal(codigo(await e.admin.admin.getUserById(n.id)),'user_not_found');
 });
 test('administración: datos, correo repetido y formato de veto',async()=>{
  const e=entorno(),n=await e.cliente('a@example.com');await e.cliente('b@example.com');
  const r=await e.admin.admin.updateUserById(n.id,{user_metadata:{nombre_completo:'Nuevo'},email:'c@example.com',email_confirm:true});assert.equal(r.data.user.email,'c@example.com');assert.equal(r.data.user.user_metadata.idioma,'es');assert.equal((await n.auth.getUser()).data.user,null);
  assert.equal(codigo(await e.admin.admin.updateUserById(n.id,{email:'b@example.com'})),'email_exists');assert.equal(codigo(await e.admin.admin.updateUserById(n.id,{ban_duration:'mucho'})),'validation_failed');
- assert.throws(()=>e.db.transaccion(()=>{throw new Error('x');}));
 });
 test('las operaciones internas rechazan a quien no sea el servidor',async()=>{
  const {operacionesCuentas}=await import('../../datos/cuentas/operaciones.ts'),e=entorno();

@@ -3,6 +3,7 @@
 import {renderSVG} from 'uqr';
 import {sha256} from '../../../datos/cuentas/cripto';
 import {ErrorCuentas,type ServicioCuentas} from '../../../datos/cuentas/servicio';
+import type {Identidad} from '../../../datos/tipos';
 import type {FactorAuth,UsuarioAuth} from '../../../datos/cuentas/operaciones';
 export type AlmacenCookies={get(nombre:string):string|undefined;set(nombre:string,valor:string,opciones:{httpOnly:true;secure:boolean;sameSite:'lax';path:'/';maxAge:number}):void};
 export type ErrorAuth={name:string;message:string;status:number;code?:string};
@@ -27,6 +28,8 @@ export function crearAuth({servicio,cookies,seguro,ip}:Contexto){
  return {
   /** Resumen del token para que el objeto resuelva la identidad (resolverIdentidad). El token nunca sale de aquí. */
   credencial:()=>resumen(SESION),
+  /** Para crearClienteDatos(transporte,auth.identidad). Un fallo del servicio se propaga: no se confunde con «sin sesión». */
+  async identidad():Promise<Identidad>{const s=await consultar();return s?{rol:'usuario',usuarioId:s.usuario.id,sesionId:s.sesion.id,aal:s.sesion.aal}:{rol:'anon'};},
   async getUser():Respuesta<{user:UsuarioAuth}>{
    try{const s=await consultar();return s?{data:{user:s.usuario},error:null}:{data:{user:null},error:SIN_SESION};}catch(e){return {data:{user:null},error:convertir(e)};}
   },

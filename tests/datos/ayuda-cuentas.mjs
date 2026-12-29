@@ -2,24 +2,19 @@
 import {randomBytes} from 'node:crypto';
 import {abrirLocal} from '../../datos/local.ts';
 import {fechaTexto} from '../../datos/tipos.ts';
-import {migracionesCuentas} from '../../datos/cuentas/esquema.ts';
-import {operacionesCuentas,resolverIdentidad} from '../../datos/cuentas/operaciones.ts';
-import {funcionesCuentas} from '../../datos/cuentas/funciones.ts';
+import {aplicarMigraciones} from '../../datos/esquema.ts';
+import {llamarFuncion} from '../../datos/funciones/index.ts';
+import {ejecutarCuentas,migracionesCuentas,resolverIdentidad} from '../../datos/cuentas/index.ts';
 import {crearServicioCuentas} from '../../datos/cuentas/servicio.ts';
 import {crearAuth,crearAuthAdmin} from '../../src/lib/datos/cuenta-cliente.ts';
 export const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 export const CLAVE='Segura!123',ORIGEN='https://sgsolutionscr.com';
-/** Copia mínima de las tablas públicas; las reales las define el núcleo. */
-const publicas=`create table perfiles(id text primary key references auth_users(id) on delete cascade,nombre text not null,rol text not null,activo integer not null,creado_en text not null);
-create table estado_cuentas_usuario(usuario_id text primary key references auth_users(id) on delete cascade,estado text not null,version integer not null default 0);
-create table gestiones_usuarios(id integer primary key,usuario_id text not null,actor_id text not null,accion text not null,creado_en text not null);
-create table historial_roles_clientes(id integer primary key,usuario_id text not null,rol_anterior text,rol_nuevo text,asignado_por text not null,creado_en text not null);`;
-export function base(){const db=abrirLocal();for(const m of migracionesCuentas)db.sql.exec(m);db.sql.exec(publicas);return db;}
+export function base(ahora=()=>new Date()){const db=abrirLocal();for(const lista of [undefined,migracionesCuentas])aplicarMigraciones({sql:db.sql,ahora},lista);return db;}
 export function entorno({google}={}){
  const db=base(),reloj={t:Date.parse('2026-12-29T15:00:00Z')},ahora=()=>new Date(reloj.t),correos=[],tareas=[],llamadas=[];let caido=false;
- const llamar=async(nombre,args)=>{if(caido)throw new Error('SIN_CONEXION');llamadas.push(nombre);return structuredClone(db.transaccion(()=>operacionesCuentas[nombre]({sql:db.sql,identidad:{rol:'servicio'},ahora},structuredClone(args))));};
+ const llamar=async(nombre,args)=>{if(caido)throw new Error('SIN_CONEXION');llamadas.push(nombre);return structuredClone(ejecutarCuentas({...db,ahora},nombre,structuredClone(args)));};
  const servicio=crearServicioCuentas({llamar,llave:randomBytes(32).toString('base64'),origen:ORIGEN,enviar:async c=>{correos.push(c);},despues:t=>tareas.push(t()),google,ahora});
- const rpcCon=(hash,nombre,args={})=>{const f=()=>funcionesCuentas[nombre]({sql:db.sql,identidad:resolverIdentidad({sql:db.sql,ahora},hash),ahora},args);try{return {data:db.transaccion(f),error:null};}catch(e){return {data:null,error:{code:e.code,message:e.message}};}};
+ const rpcCon=(hash,nombre,args={})=>{const f=()=>llamarFuncion({sql:db.sql,identidad:resolverIdentidad({sql:db.sql,ahora},hash),ahora},nombre,args);try{return {data:db.transaccion(f),error:null};}catch(e){return {data:null,error:{code:e.code,message:e.message}};}};
  function navegador(ip='190.1.1.1'){
   const galletas=new Map(),puestas=[];
   // Un cliente nuevo por solicitud, como en la app.

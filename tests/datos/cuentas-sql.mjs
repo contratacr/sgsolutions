@@ -1,7 +1,7 @@
 // Diferencial: el mismo caso contra las migraciones reales en PostgreSQL (PGlite) y contra el puerto en SQLite.
 import {describe,test,before,after} from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {PGlite} from '@electric-sql/pglite';
 import {base,id} from './ayuda-cuentas.mjs';
-import {fechaTexto} from '../../datos/tipos.ts';import {funcionesCuentas} from '../../datos/cuentas/funciones.ts';
+import {fechaTexto} from '../../datos/tipos.ts';import {llamarFuncion} from '../../datos/funciones/index.ts';import {insertar} from '../../datos/escritura.ts';
 let pg,lite;const reloj={t:Date.now()},ahora=()=>new Date(reloj.t),F=id(500),S=id(600);
 before(async()=>{
  pg=new PGlite();
@@ -35,7 +35,7 @@ async function igual(quien,nombre,args={},{aal='aal2',sesion=S,rol='usuario'}={}
  try{const r=(await pg.query(tabla.includes(nombre)?`select * from ${llamada}`:`select ${llamada} r`,Object.values(args))).rows;a={ok:tabla.includes(nombre)?r:r[0].r===''?null:r[0].r};}catch(e){a={error:[e.code,e.message]};}
  await pg.exec('reset role');
  const identidad=rol==='anon'?{rol:'anon'}:{rol:'usuario',usuarioId:id(quien),sesionId:sesion,aal};
- try{b={ok:lite.transaccion(()=>funcionesCuentas[nombre]({sql:lite.sql,identidad,ahora},args))};}catch(e){b={error:[e.code,e.message]};}
+ try{b={ok:lite.transaccion(()=>llamarFuncion({sql:lite.sql,identidad,ahora},nombre,args))};}catch(e){b={error:[e.code,e.message]};}
  assert.deepEqual(normal(b),normal(a),`${nombre} ${JSON.stringify(args)}`);
  for(const [t,q] of [['perfiles','id,nombre,rol,activo'],['estado_cuentas_usuario','usuario_id,estado,version'],['gestiones_usuarios','usuario_id,actor_id,accion']])
   assert.deepEqual(lite.sql.exec(`select ${q} from ${t} order by ${t==='gestiones_usuarios'?'id':1}`).toArray().map(f=>({...f,...('activo' in f?{activo:!!f.activo}:{})})),(await pg.query(`select ${q} from public.${t} order by ${t==='gestiones_usuarios'?'id':1}`)).rows,`${t} tras ${nombre}`);
@@ -69,9 +69,9 @@ test('gestionar_acceso_usuario: cada acción, conflicto y protección',async()=>
 test('registrar e historial',async()=>{
  await sembrar([{n:1,email:'a@example.com',meta:{nombre_completo:'Admin'}},{n:2,email:'b@example.com'}],{perfiles:[[1,'Admin','administrador',true]],...listo});
  for(const accion of ['perfil','correo','rol','bloquear',null])await igual(1,'registrar_gestion_usuario',{usuario:id(2),accion});await igual(1,'registrar_gestion_usuario',{usuario:null,accion:'perfil'});await igual(2,'registrar_gestion_usuario',{usuario:id(2),accion:'perfil'});
- const poner=async(t,l,v)=>{await pg.query(t,v);lite.sql.exec(l,...v);},hace=m=>fechaTexto(new Date(reloj.t-m*60000-3600000));
- for(let i=0;i<23;i++)await poner("insert into public.gestiones_usuarios(usuario_id,actor_id,accion,creado_en) values($1,$2,'perfil',$3)","insert into gestiones_usuarios(usuario_id,actor_id,accion,creado_en) values(?,?,'perfil',?)",[id(2),i%3?id(1):id(77),hace(i*10)]);
- await poner("insert into sg_archivo.historial_roles_clientes(usuario_id,rol_anterior,rol_nuevo,asignado_por,creado_en) values($1,'particular','empresa',$2,$3)","insert into historial_roles_clientes(usuario_id,rol_anterior,rol_nuevo,asignado_por,creado_en) values(?,'particular','empresa',?,?)",[id(2),id(1),hace(5)]);
+ const hace=m=>fechaTexto(new Date(reloj.t-m*60000-3600000));
+ for(let i=0;i<23;i++){const f={usuario_id:id(2),actor_id:i%3?id(1):id(77),accion:'perfil',creado_en:hace(i*10)};await pg.query('insert into public.gestiones_usuarios(usuario_id,actor_id,accion,creado_en) values($1,$2,$3,$4)',Object.values(f));insertar({sql:lite.sql,identidad:{rol:'servicio'},ahora},'gestiones_usuarios',f);}
+ {const v=[id(2),id(1),hace(5)];await pg.query("insert into sg_archivo.historial_roles_clientes(usuario_id,rol_anterior,rol_nuevo,asignado_por,creado_en) values($1,'particular','empresa',$2,$3)",v);lite.sql.exec("insert into historial_roles_clientes(usuario_id,rol_anterior,rol_nuevo,asignado_por,creado_en) values(?,'particular','empresa',?,?)",...v);}
  await pg.exec("delete from public.gestiones_usuarios where creado_en>now()-interval '10 minutes'");lite.sql.exec('delete from gestiones_usuarios where creado_en>?',fechaTexto(new Date(reloj.t-600000)));
  const r=await igual(1,'historial_gestion_usuario',{usuario:id(2)});assert.equal(r.ok.length,20);assert.equal(r.ok[1].accion,'tipo_cliente');await igual(1,'historial_gestion_usuario',{usuario:id(50)});await igual(1,'historial_gestion_usuario',{usuario:null});await igual(2,'historial_gestion_usuario',{usuario:id(2)});
 });

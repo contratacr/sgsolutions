@@ -3,13 +3,13 @@ import test from 'node:test';import assert from 'node:assert/strict';import {fil
 const raiz=fileURLToPath(new URL('../../',import.meta.url));
 const entrada=`
 import {DurableObject} from 'cloudflare:workers';
-import {migracionesCuentas} from './datos/cuentas/esquema.ts';import {operacionesCuentas,resolverIdentidad} from './datos/cuentas/operaciones.ts';import {funcionesCuentas} from './datos/cuentas/funciones.ts';
+import {ejecutarCuentas,migracionesCuentas,resolverIdentidad} from './datos/cuentas/index.ts';import {aplicarMigraciones} from './datos/esquema.ts';import {llamarFuncion} from './datos/funciones/index.ts';
 import {crearServicioCuentas} from './datos/cuentas/servicio.ts';import {crearAuth} from './src/lib/datos/cuenta-cliente.ts';import {codigoTotp} from './datos/cuentas/cripto.ts';
 export class Base extends DurableObject{
- constructor(c,e){super(c,e);c.blockConcurrencyWhile(async()=>{const hay=c.storage.sql.exec("select count(*) n from sqlite_master where name='auth_users'").one().n;if(!hay)c.storage.transactionSync(()=>{for(const m of migracionesCuentas)c.storage.sql.exec(m);c.storage.sql.exec("create table perfiles(id text primary key references auth_users(id) on delete cascade,nombre text,rol text,activo integer,creado_en text);create table estado_cuentas_usuario(usuario_id text primary key,estado text,version integer)");});});}
- op(n,a){return this.ctx.storage.transactionSync(()=>operacionesCuentas[n]({sql:this.ctx.storage.sql,identidad:{rol:'servicio'},ahora:()=>new Date()},a));}
- rpc(h,n){return this.ctx.storage.transactionSync(()=>{const c={sql:this.ctx.storage.sql,ahora:()=>new Date()};return funcionesCuentas[n]({...c,identidad:resolverIdentidad(c,h)},{});});}
- perfil(id){this.ctx.storage.sql.exec("insert into perfiles values(?,'A','administrador',1,'x')",id);}
+ constructor(c,e){super(c,e);c.blockConcurrencyWhile(async()=>{const x={sql:c.storage.sql,ahora:()=>new Date()};c.storage.transactionSync(()=>{aplicarMigraciones(x);aplicarMigraciones(x,migracionesCuentas);});});}
+ op(n,a){return ejecutarCuentas({sql:this.ctx.storage.sql,transaccion:f=>this.ctx.storage.transactionSync(f)},n,a);}
+ rpc(h,n){return this.ctx.storage.transactionSync(()=>{const c={sql:this.ctx.storage.sql,ahora:()=>new Date()};return llamarFuncion({...c,identidad:resolverIdentidad(c,h)},n);});}
+ perfil(id){this.ctx.storage.sql.exec("insert into perfiles values(?,'A','administrador',1,'2026-01-01T00:00:00.000000+00:00')",id);}
 }
 export default {async fetch(q,env){
  const s=env.BASE.get(env.BASE.idFromName('sg')),g=new Map(),correos=[],tareas=[];
