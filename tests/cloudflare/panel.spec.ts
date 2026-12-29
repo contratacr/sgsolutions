@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import {request,type Page} from '@playwright/test';
 import {administrador,correo,correos,cuenta,entrarCliente,expect,filas,type Idioma,idiomas,local,MANUAL,preparar,test,textos,vigilar} from './ayuda';
 // Catálogo y contenido son un solo documento con versión: estos recorridos se ejecutan uno tras otro.
 test.describe.configure({mode:'default'});
@@ -24,6 +24,12 @@ for(const idioma of idiomas){
   for(const [p,texto] of [[page,marca],[otra,'viejo '+marca]] as const){await p.locator('.admin-tabs button').nth(0).click();const caso=p.locator('details.admin-item').first();await caso.locator('summary').first().click();await caso.locator('input').first().fill('Cliente '+texto);await p.locator('.admin-actions .boton-azul').click();await expect(p.locator('.admin-actions [role=status]')).toHaveText(textos(idioma).AdminCatalogo[p===page?'guardado':'conflicto']);}
   expect(JSON.stringify(await filas('contenido_publico'))).toContain('Cliente '+marca);expect(JSON.stringify(await filas('contenido_privado'))).not.toContain('viejo '+marca);
  });
+ test(`panel: una foto subida se sirve desde R2 ${idioma}`,async({page,context},info)=>{
+  await preparar(context,idioma,info);await entrar(page,idioma,correo('foto',idioma,info));await page.goto('/panel/contenido');await page.locator('.admin-tabs button').nth(2).click();
+  await page.locator('main input[type=file]').first().setInputFiles('public/imagenes/logo-principal.png');
+  const foto=page.locator('main img[src*="/imagenes/subidas/"]').first();await expect(foto).toBeVisible();const src=(await foto.getAttribute('src'))!;
+  const r=await context.request.get(src);expect(r.status()).toBe(200);expect(r.headers()['content-type']).toMatch(/^image\//);expect(r.headers()['cache-control']).toContain('immutable');
+ });
  test(`panel: usuarios, recuperación, bloqueo y rol ${idioma}`,async({page,context,browser},info)=>{
   await preparar(context,idioma,info);const t=textos(idioma).UsuariosPanel;await entrar(page,idioma,correo('jefa',idioma,info));const email=correo('gestionada',idioma,info),id=await cuenta(email,{idioma,nombre:'Gestionada'});
   // La persona administrada tiene una sesión abierta en otro navegador.
@@ -44,7 +50,11 @@ for(const idioma of idiomas){
   const empresa=String((await filas('soporte_empresas',{razon_social:'Empresa '+marca}))[0].id);
   await tab('equipos');await page.getByRole('button',{name:t.nuevo.equipos}).click();await modal.getByLabel(t.campos.nombre).fill('Equipo '+marca);await modal.getByLabel(t.campos.tipo).fill('Servidor');await modal.getByLabel(t.campos.numero_serie).fill(marca);await modal.getByLabel(t.campos.empresa_id).selectOption(empresa);await guardar();
   await tab('tickets');await page.getByRole('button',{name:t.nuevo.tickets}).click();await modal.getByLabel(t.campos.asunto).fill('Ticket '+marca);await modal.getByLabel(t.campos.descripcion).fill('Revisar el servidor de la empresa.');await modal.getByLabel(t.campos.empresa_id).selectOption(empresa);await guardar();
-  await expect(page.getByRole('heading',{name:'Ticket '+marca,exact:true})).toBeVisible();await tab('reportes');await expect(page.locator('.gestion-soporte-reporte tbody tr').first()).toBeVisible();
+  const ficha=page.locator('.gestion-soporte-registros>li').filter({has:page.getByRole('heading',{name:'Ticket '+marca,exact:true})});await expect(ficha).toBeVisible();await ficha.locator('summary').click();
+  await ficha.locator('input[type=file]').setInputFiles('public/imagenes/logo-principal.png');await ficha.getByRole('button',{name:t.subir,exact:true}).click();const adjunto=ficha.getByRole('link',{name:'logo-principal.png'});await expect(adjunto).toBeVisible();
+  const ruta=(await adjunto.getAttribute('href'))!,leido=await context.request.get(ruta);expect(leido.status()).toBe(200);expect(leido.headers()['content-type']).toBe('image/png');
+  const ajeno=await request.newContext({baseURL:'http://127.0.0.1:3107'});expect((await ajeno.get(ruta)).status()).toBe(403);await ajeno.dispose();
+await tab('reportes');await expect(page.locator('.gestion-soporte-reporte tbody tr').first()).toBeVisible();
  });
 }
 test('la base solo atiende al servicio y a sesiones reales',async()=>{

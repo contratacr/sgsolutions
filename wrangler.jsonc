@@ -10,9 +10,9 @@
     "traces": {"enabled": false}
   },
   "main": "worker.mjs",
-  "triggers": {"crons": ["*/15 * * * *", "7 * * * *"]},
+  "triggers": {"crons": ["*/15 * * * *", "7 * * * *", "17 * * * *"]},
   // Copia diaria cifrada de Supabase. Ver docs/respaldos.md.
-  "r2_buckets": [{"binding": "RESPALDOS", "bucket_name": "sg-respaldos"}, {"binding": "DATOS", "bucket_name": "sg-datos"}],
+  "r2_buckets": [{"binding": "RESPALDOS", "bucket_name": "sg-respaldos"}, {"binding": "DATOS", "bucket_name": "sg-datos"}, {"binding": "ARCHIVOS", "bucket_name": "sg-archivos"}],
   // Base de datos propia (SG_DATOS=cloudflare). Ver docs/migracion-cloudflare.md. No quitar ni renombrar la clase: borraría los datos.
   "durable_objects": {"bindings": [{"name": "BASE_SG", "class_name": "BaseSG"}]},
   "migrations": [{"tag": "v1", "new_sqlite_classes": ["BaseSG"]}],
@@ -31,6 +31,7 @@
       // Los enlaces no se heredan: aquí es otra base, separada de producción.
       "durable_objects": {"bindings": [{"name": "BASE_SG", "class_name": "BaseSG"}]},
       "migrations": [{"tag": "v1", "new_sqlite_classes": ["BaseSG"]}],
+      "r2_buckets": [{"binding": "ARCHIVOS", "bucket_name": "sg-archivos-preview"}],
       "services": [{"binding": "WORKER_SELF_REFERENCE", "service": "sg-preview"}],
       "vars": {"SG_ENTORNO": "test"}
     }

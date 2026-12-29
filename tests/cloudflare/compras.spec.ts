@@ -37,6 +37,8 @@ for(const idioma of idiomas){
   const equipo=await browser.newContext({baseURL:conexion().origen});await preparar(equipo,idioma,info);const a=await equipo.newPage(),jefe=correo('cobra',idioma,info);
   await cuenta(jefe,{administrador:true,idioma});await administrador(a,jefe,idioma);await a.goto('/panel/pedidos?pedido='+pedido);
   const tarjeta=a.locator(`[data-pedido="${pedido}"]`);await expect(tarjeta).toBeVisible();await expect(tarjeta.locator('details').first()).toHaveAttribute('open','');
+  const recibo=await equipo.request.get('/panel/pedidos/comprobante/'+pedido);expect(recibo.status()).toBe(200);expect(recibo.headers()).toMatchObject({'content-type':'image/png','x-content-type-options':'nosniff','cache-control':'private, no-store'});expect(recibo.headers()['content-security-policy']).toContain('sandbox');expect((await recibo.body()).equals(png)).toBe(true);
+  expect((await context.request.get('/panel/pedidos/comprobante/'+pedido)).status()).toBe(403);
   await tarjeta.getByRole('button',{name:t.PedidosAdmin.marcarPagado,exact:true}).click();await a.locator('[role=dialog],[role=alertdialog]').getByRole('button',{name:t.PedidosAdmin.marcarPagado,exact:true}).click();
   await expect.poll(async()=>(await filas('pedidos_manuales',{id:pedido}))[0].estado).toBe('pagado');
   expect((await filas('reservas_inventario_manual',{pedido}))[0].estado).toBe('consumido');await equipo.close();

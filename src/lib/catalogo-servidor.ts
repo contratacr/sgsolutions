@@ -24,11 +24,18 @@ async function armarCatalogo(contenido:Parameters<typeof catalogoPublicoManual>[
   return {...c,productos:[...c.productos,...empresas.filter(p=>!ids.has(p.id))]};
 }
 
+const EN_IMPORTACION='BASE_EN_IMPORTACION';
+const solicitud=cache(()=>({enActualizacion:false}));
+/** true si, al pintar esta página, la base propia rechazó la lectura por estar importándose. Consultar después de leerCatalogoRapido. */
+export const sitioEnActualizacion=()=>solicitud().enActualizacion;
+
 const leerCatalogoCompleto=cache(async():Promise<CatalogoPublico>=>{
   const local=await leerLocal('catalogo');if(local)return publicarCatalogo(incorporarEmpresariales(migrarCatalogoManual(esquemaCatalogo.parse(local.contenido))));
   const cliente=await crearClienteServidor();
   if(!cliente) return publicarCatalogo(obtenerCatalogoInicial());
   const {contenido,error}=await leerContenidoCatalogo(cliente as unknown as ClienteCatalogo);
+  // Con la base en importación no se muestra el catálogo inicial: tendría productos y precios viejos.
+  if(error?.code===EN_IMPORTACION)throw new Error(EN_IMPORTACION);
   if(error) console.error('CATALOGO_LECTURA_NO_DISPONIBLE',error.code);
   return armarCatalogo(contenido as Parameters<typeof armarCatalogo>[0]);
 });
@@ -41,12 +48,12 @@ async function leerCatalogoCompartido(){
  const cliente=crearClienteAnonimo();
  if(!cliente)return paraLaVenta(publicarCatalogo(obtenerCatalogoInicial()));
  const {contenido,error}=await leerContenidoCatalogo(cliente as unknown as ClienteCatalogo);
- if(error||!contenido)throw new Error('CATALOGO_NO_DISPONIBLE');
+ if(error||!contenido)throw new Error(error?.code===EN_IMPORTACION?EN_IMPORTACION:'CATALOGO_NO_DISPONIBLE');
  return paraLaVenta(await armarCatalogo(contenido as Parameters<typeof armarCatalogo>[0]));
 }
 
 /** Para pintar páginas: reutiliza la lectura entre solicitudes durante 30 s. Compra, asesoría y panel usan leerCatalogoPublico (siempre fresco). */
-export const leerCatalogoRapido=cache(async()=>process.env.SG_ENTORNO==='local'?leerCatalogoPublico():conTtl('catalogo-publico',30_000,leerCatalogoCompartido).catch(async error=>{console.error('CATALOGO_COMPARTIDO_NO_DISPONIBLE',error instanceof Error?error.message:'desconocido');return paraLaVenta(await armarCatalogo(null));}));
+export const leerCatalogoRapido=cache(async()=>(process.env.SG_ENTORNO==='local'?leerCatalogoPublico():conTtl('catalogo-publico',30_000,leerCatalogoCompartido)).catch(async error=>{if(error instanceof Error&&error.message===EN_IMPORTACION)solicitud().enActualizacion=true;console.error('CATALOGO_COMPARTIDO_NO_DISPONIBLE',error instanceof Error?error.message:'desconocido');return paraLaVenta(await armarCatalogo(null));}));
 
 // Only for authenticated administrators preparing an assisted order.
 export async function leerProductosAsesoria(){

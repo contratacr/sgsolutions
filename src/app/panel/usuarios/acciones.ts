@@ -3,6 +3,7 @@ import {exigirAdminMfa} from '@/lib/acceso-panel';
 import {z} from 'zod';
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
+import {usaCloudflare} from '@/lib/datos/origen';
 import {accesoUsuarios} from '@/lib/usuarios-panel';
 export type EstadoRol='inicio'|'guardado'|'error'|'sinPermiso'|'conflicto'|'local';
 const esquema=z.object({usuario:z.uuid(),nuevo:z.enum(['particular','empresa']),anterior:z.enum(['particular','empresa'])});
@@ -17,8 +18,8 @@ export async function asignarRolCliente(_estado:EstadoRol,formulario:FormData):P
  }catch(e){return e instanceof Error&&e.message==='SIN_PERMISO'?'sinPermiso':'error';}
 }
 
-export type EstadoGestion=EstadoRol|'datosActualizados'|'recuperacionEnviada'|'confirmacionEnviada'|'accesoActualizado'|'bloqueado'|'desbloqueado'|'eliminado'|'confirmarAccion'|'propiaCuenta'|'ultimoAdmin'|'correoDuplicado'|'limiteIntentos'|'confirmarCorreo'|'eliminacionPendiente'|'operacionParcial'|'desbloqueoParcial'|'registroFallido'|'noDisponible';
-const gestion=z.object({usuario:z.uuid(),operacion:z.enum(['datos','acceso','recuperacion','confirmacion','bloquear','desbloquear','eliminar']),version:z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER)});
+export type EstadoGestion=EstadoRol|'datosActualizados'|'recuperacionEnviada'|'confirmacionEnviada'|'accesoActualizado'|'bloqueado'|'desbloqueado'|'eliminado'|'confirmarAccion'|'propiaCuenta'|'ultimoAdmin'|'correoDuplicado'|'limiteIntentos'|'confirmarCorreo'|'eliminacionPendiente'|'operacionParcial'|'desbloqueoParcial'|'registroFallido'|'noDisponible'|'factorPermitido';
+const gestion=z.object({usuario:z.uuid(),operacion:z.enum(['datos','acceso','recuperacion','confirmacion','bloquear','desbloquear','eliminar','permitir_factor']),version:z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER)});
 function falloGestion(error:{code?:string;message?:string;status?:number}):EstadoGestion{
  if(error.code==='42501')return 'sinPermiso';
  if(error.status===429||error.code==='over_email_send_rate_limit'||error.code==='over_request_rate_limit')return 'limiteIntentos';
@@ -40,6 +41,13 @@ export async function administrarUsuario(_estado:EstadoGestion,formulario:FormDa
    const {error}=await acceso.cliente.rpc('gestionar_acceso_usuario',{usuario,accion:'rol',nuevo_rol:rol,version_esperada:version});
    if(error)return falloGestion(error);
    revalidatePath('/panel/usuarios');return 'accesoActualizado';
+  }
+  // Solo existe en la base propia (Supabase no limita el alta del primer factor). La RPC deja la auditoría y exige doble factor a quien autoriza.
+  if(operacion==='permitir_factor'){
+   if(!usaCloudflare())return 'noDisponible';
+   if(usuario===acceso.actor)return 'propiaCuenta';
+   const {error}=await acceso.cliente.rpc('permitir_alta_factor',{usuario});
+   return error?falloGestion(error):'factorPermitido';
   }
   const {clienteGestionUsuarios}=await import('@/lib/usuarios-administracion');
   const admin=clienteGestionUsuarios();if(!admin)return 'noDisponible';

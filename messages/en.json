@@ -455,6 +455,8 @@
     "resumenAlDia": "No orders are waiting for your review."
   },
   "Error": {
+    "actualizacionTitulo": "We are updating the site.",
+    "actualizacionDescripcion": "This will take a few minutes. Your cart is saved; please try again shortly.",
     "etiqueta": "LET’S STAY CONNECTED",
     "descripcion404": "The link may have changed or the page may no longer exist. Return home or explore our store.",
     "descripcion": "There was a problem loading this content. Please try again in a moment.",
@@ -2045,6 +2047,10 @@
     "eventoTipoCliente": "Customer type updated",
     "cliente": "Customer",
     "mfaConfigurado": "Two-factor authentication set up",
+    "permitirFactor": "Authorize setup",
+    "factorTitulo": "Two-step verification",
+    "factorDetalle": "This person has not set up two-step verification yet. Once authorized, they have 30 minutes to do it. Make sure you are talking to them first.",
+    "factorPermitido": "Authorization open for 30 minutes. Ask the person to sign in and set up their authenticator.",
     "mfaPendiente": "Two-factor setup required",
     "vacioBusqueda": "Check the name or email, or clear the search to see all accounts.",
     "vacioAyuda": "Accounts will appear here when customers sign up.",
@@ -2758,6 +2764,7 @@
     "codigoInvalido": "The code is invalid or has expired. Check the current code and try again.",
     "sinPermiso": "Your session does not allow this action. Please sign in again.",
     "yaConfigurado": "Your authenticator is already configured. Reload this page to enter your code.",
+    "altaSinPermiso": "To set up two-step verification, ask another administrator to authorize it under Users. The authorization lasts 30 minutes.",
     "muchosIntentos": "Too many attempts. Wait a few minutes and try again."
   },
   "MedicionCampanas": {

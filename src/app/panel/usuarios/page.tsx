@@ -2,6 +2,7 @@ import {exigirAdminMfa} from '@/lib/acceso-panel';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {getLocale,getTranslations} from 'next-intl/server';
+import {usaCloudflare} from '@/lib/datos/origen';
 import {accesoUsuarios,type UsuarioPanel} from '@/lib/usuarios-panel';
 import {GestionUsuario} from './gestion';
 import {EncabezadoPanel} from '@/components/encabezado-panel';
@@ -39,7 +40,7 @@ export default async function Usuarios({searchParams}:{searchParams:Promise<{q?:
    {usuarios.length===0?<div className="panel-vacio"><Users size={32} aria-hidden="true"/><h2>{t(q||filtro!=='todos'?'sinResultados':'sinUsuarios')}</h2><p>{t(q?'vacioBusqueda':filtro!=='todos'?'vacioFiltro':'vacioAyuda')}</p>{(q||filtro!=='todos')&&<Link className="boton boton-contorno" href="/panel/usuarios">{t('limpiar')}</Link>}</div>:<ul className="usuarios-lista">{usuarios.map(u=><li key={u.id} className="usuario-tarjeta">
     <div className="usuario-identidad"><h2>{u.nombre||t('sinNombre')}</h2><p>{u.correo??t('sinCorreo')}</p><ul className="usuario-etiquetas" aria-label={t('estadoCuenta')}><li className="panel-chip" data-tono={u.estado_cuenta==='bloqueado'||u.estado_cuenta==='eliminando'?'peligro':'exito'}>{t(u.estado_cuenta==='bloqueado'?'estadoBloqueado':u.estado_cuenta==='eliminando'?'estadoEliminando':'estadoActivo')}</li><li className="panel-chip" data-tono={u.confirmado?'neutro':'aviso'}>{t(u.confirmado?'confirmado':'pendiente')}</li>{u.equipo_activo&&u.rol_equipo==='administrador'?<><li className="panel-chip" data-tono="info">{t('administrador')}</li><li className="panel-chip" data-tono={u.mfa_configurado?'exito':'aviso'}>{t(u.mfa_configurado?'mfaConfigurado':'mfaPendiente')}</li></>:<li className="panel-chip" data-tono="neutro">{t('cliente')}</li>}</ul></div>
     <dl><div><dt>{t('registro')}</dt><dd>{fecha(u.creado_en)}</dd></div><div><dt>{t('ultimoAcceso')}</dt><dd>{fecha(u.ultimo_acceso)}</dd></div></dl>
-    <div className="usuario-asignacion"><GestionUsuario u={u} propia={u.id===actor}/></div>
+    <div className="usuario-asignacion"><GestionUsuario u={u} propia={u.id===actor} autorizaFactor={usaCloudflare()}/></div>
    </li>)}</ul>}
    {(paginas>1||pagina>1)&&<nav className="usuarios-paginacion" aria-label={t('paginacion')}>
     {pagina>1&&<Link className="boton boton-contorno" href={enlace(q,filtro,Math.min(pagina-1,paginas))}>{t('anterior')}</Link>}

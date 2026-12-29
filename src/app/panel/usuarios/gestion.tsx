@@ -9,7 +9,7 @@ import {useLocale,useTranslations} from 'next-intl';
 import type {UsuarioPanel} from '@/lib/usuarios-panel';
 import {administrarUsuario,historialUsuario,type EstadoGestion} from './acciones';
 async function accionSegura(estado:EstadoGestion,datos:FormData):Promise<EstadoGestion>{try{return await administrarUsuario(estado,datos);}catch{return 'error';}}
-const exitos=new Set(['datosActualizados','recuperacionEnviada','confirmacionEnviada','accesoActualizado','bloqueado','desbloqueado','eliminado']);
+const exitos=new Set(['datosActualizados','recuperacionEnviada','confirmacionEnviada','accesoActualizado','bloqueado','desbloqueado','eliminado','factorPermitido']);
 function Mensaje({estado}:{estado:EstadoGestion}){const t=useTranslations('UsuariosPanel');return estado==='inicio'?null:<p className={exitos.has(estado)?'gestion-exito':'gestion-error'} role={exitos.has(estado)?'status':'alert'}>{t(estado)}</p>;}
 function Campos({u,operacion}:{u:UsuarioPanel;operacion:string}){return <><input type="hidden" name="usuario" value={u.id}/><input type="hidden" name="operacion" value={operacion}/><input type="hidden" name="version" value={u.version_gestion??0}/></>;}
 function Datos({u,propia}:{u:UsuarioPanel;propia:boolean}){
@@ -41,6 +41,10 @@ function CorreoSeguridad({u,operacion}:{u:UsuarioPanel;operacion:'recuperacion'|
  const t=useTranslations('UsuariosPanel');const [estado,accion,pendiente]=useActionState(accionSegura,'inicio' as EstadoGestion);
  return <form action={accion} className="gestion-correo" aria-busy={pendiente}><Campos u={u} operacion={operacion}/><button className="boton boton-contorno" disabled={!u.correo||pendiente||exitos.has(estado)}><Mail size={18} aria-hidden="true"/>{t(pendiente?'enviando':operacion==='recuperacion'?'enviarRecuperacion':'reenviarConfirmacion')}</button><Mensaje estado={estado}/></form>;
 }
+function PermisoFactor({u}:{u:UsuarioPanel}){
+ const t=useTranslations('UsuariosPanel');const [estado,accion,pendiente]=useActionState(accionSegura,'inicio' as EstadoGestion);
+ return <form action={accion} className="gestion-correo" aria-busy={pendiente}><Campos u={u} operacion="permitir_factor"/><h4>{t('factorTitulo')}</h4><p className="gestion-ayuda">{t('factorDetalle')}</p><button className="boton boton-contorno" disabled={pendiente}><Shield size={18} aria-hidden="true"/>{t(pendiente?'guardando':'permitirFactor')}</button><Mensaje estado={estado}/></form>;
+}
 function Baja({u,propia,eliminar=false}:{u:UsuarioPanel;propia:boolean;eliminar?:boolean}){
  const t=useTranslations('UsuariosPanel'),id=useId();const [estado,accion,pendiente]=useActionState(accionSegura,'inicio' as EstadoGestion);
  const operacion=eliminar?'eliminar':u.estado_cuenta==='bloqueado'?'desbloquear':'bloquear';
@@ -57,12 +61,12 @@ function Historial({id}:{id:string}){
  const acciones:Record<string,string>={tipo_cliente:t('eventoTipoCliente'),perfil:t('eventoPerfil'),correo:t('eventoCorreo'),recuperacion:t('eventoRecuperacion'),confirmacion:t('eventoConfirmacion'),rol:t('eventoRol'),bloquear:t('eventoBloquear'),desbloquear:t('eventoDesbloquear'),eliminacion_solicitada:t('eventoEliminarSolicitud'),eliminado:t('eventoEliminado')};
  return <div className="gestion-historial"><button type="button" className="boton boton-contorno" onClick={cargar} disabled={pendiente}><History size={18} aria-hidden="true"/>{t('verHistorial')}</button>{pendiente?<div role="status" aria-label={t('cargando')}><div className="esqueleto"/><div className="esqueleto"/></div>:error?<p role="alert" className="gestion-error">{t('error')}</p>:eventos&&<>{!eventos.length?<p>{t('sinHistorial')}</p>:<ol>{eventos.map((e,i)=><li key={i}><strong>{acciones[e.accion]??t('eventoPerfil')}</strong><span>{e.actor||t('sinNombre')} · {new Intl.DateTimeFormat(idioma==='en'?'en-US':'es-CR',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Costa_Rica'}).format(new Date(e.creado_en))}</span></li>)}</ol>}</>}</div>;
 }
-export function GestionUsuario({u,propia}:{u:UsuarioPanel;propia:boolean}){
+export function GestionUsuario({u,propia,autorizaFactor=false}:{u:UsuarioPanel;propia:boolean;autorizaFactor?:boolean}){
  const t=useTranslations('UsuariosPanel');const [abierto,setAbierto]=useState(false);const proteccion=useProteccionPanel();
  return <Dialog.Root open={abierto} onOpenChange={valor=>{if(!valor&&proteccion)proteccion.solicitar(()=>setAbierto(false));else setAbierto(valor);}}><Dialog.Trigger className="boton boton-contorno usuario-administrar"><Settings2 size={17} aria-hidden="true"/>{t('administrar')}</Dialog.Trigger><Dialog.Portal><Dialog.Overlay className="gestion-fondo"/><MarcoModal className="gestion-modal">
   <header className="gestion-cabecera"><div><Dialog.Title>{t('administrarUsuario')}</Dialog.Title><Dialog.Description>{u.nombre||u.correo||t('sinNombre')}</Dialog.Description></div></header>
   <div className="gestion-contenido"><section><h3>{t('datos')}</h3><Datos u={u} propia={propia}/></section><section><h3><Shield size={18} aria-hidden="true"/>{t('accesoPanel')}</h3><Acceso u={u} propia={propia}/></section>
-  <section><h3>{t('seguridad')}</h3><p className="gestion-ayuda">{t('recuperacionDetalle',{correo:u.correo??t('sinCorreo')})}</p><CorreoSeguridad u={u} operacion="recuperacion"/>{!u.confirmado&&<CorreoSeguridad u={u} operacion="confirmacion"/>}<details><summary>{t(u.estado_cuenta==='bloqueado'?'desbloquearUsuario':'bloquearUsuario')}</summary><Baja u={u} propia={propia}/></details></section>
+  <section><h3>{t('seguridad')}</h3><p className="gestion-ayuda">{t('recuperacionDetalle',{correo:u.correo??t('sinCorreo')})}</p><CorreoSeguridad u={u} operacion="recuperacion"/>{!u.confirmado&&<CorreoSeguridad u={u} operacion="confirmacion"/>}{autorizaFactor&&!propia&&u.equipo_activo&&u.rol_equipo==='administrador'&&!u.mfa_configurado&&<PermisoFactor u={u}/>}<details><summary>{t(u.estado_cuenta==='bloqueado'?'desbloquearUsuario':'bloquearUsuario')}</summary><Baja u={u} propia={propia}/></details></section>
   <section><h3>{t('historial')}</h3><Historial id={u.id}/></section>
   <details className="gestion-eliminar"><summary>{t('eliminarUsuario')}</summary><Baja u={u} propia={propia} eliminar/></details></div>
  </MarcoModal></Dialog.Portal></Dialog.Root>;

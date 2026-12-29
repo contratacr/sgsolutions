@@ -20,7 +20,7 @@ import { Pie } from '@/components/pie';
 import {FocoInteraccion} from '@/components/foco-interaccion';
 import {DatosCatalogo} from '@/components/datos-catalogo';
 import {resumenCatalogo,consultarCatalogo} from '@/lib/catalogo-consulta';
-import {leerCatalogoRapido} from '@/lib/catalogo-servidor';
+import {leerCatalogoRapido,sitioEnActualizacion} from '@/lib/catalogo-servidor';
 import './globals.css';
 import './refinamiento.css';
 import './entrada.css';
@@ -50,6 +50,7 @@ import './zona-segura.css';
 import {RevelarScroll} from '@/components/revelar-scroll';
 import {COLOR_CABECERA} from '@/lib/tema';
 import {NieveNavidena} from '@/components/nieve-navidena';
+import {SitioEnActualizacion} from '@/components/sitio-en-actualizacion';
 import {ValidacionNativa} from '@/components/validacion-nativa';
 
 /** Color de la cabecera: la barra de estado del teléfono (Android, y iPhone con la app en la pantalla de inicio) lo toma para no mostrar una franja clara. */
@@ -84,5 +85,5 @@ export default async function DisenoRaiz({children}: {children: React.ReactNode}
   }
   const vistaMovilLocal=process.env.NODE_ENV==='development'&&process.env.SG_ENTORNO==='local'&&process.env.SG_MOBILE_PREVIEW==='1';
   const excluirMedicion=navegadorAdministrador||vistaMovilLocal||cuentaExcluida||administradorCuenta||Boolean(await (await import('@/lib/admin-local')).sesionLocal());
-  return <html lang={idioma}><body data-administracion-medicion={navegadorAdministrador?'1':undefined} data-excluir-medicion={excluirMedicion?'1':undefined} data-permiso-conteo={permisoConteo(excluirMedicion)}><Script src="/panel-history.js" strategy="beforeInteractive"/>{vistaMovilLocal&&<Script src="/sg-native-bridge.js" strategy="afterInteractive"/>}{process.env.NODE_ENV==='development'&&process.env.SG_ENTORNO==='local'&&process.env.SG_QA_LOCAL==='1'&&<aside className="aviso-qa-local" role="status">{t('entornoPruebas')}</aside>}<FocoInteraccion/><RevelarScroll/><NextIntlClientProvider messages={textosPublicos}><SesionCuentaProvider iniciada={sesionIniciada}><ConfiguracionSitio contacto={contenido.contacto} imagenes={contenido.imagenes}><LimpiezaCompra/><ValidacionNativa/><DatosCatalogo datos={{...resumenCatalogo(catalogo),productos:consultarCatalogo(catalogo,new URLSearchParams()).productos}}><a className="saltar" href="#contenido">{t('saltar')}</a><Cabecera sesionIniciada={sesionIniciada} nombreCuenta={nombreCuenta} administrador={administradorCuenta}/>{children}<Pie/><AvisoFavoritos/><Medicion/><NieveNavidena/></DatosCatalogo></ConfiguracionSitio></SesionCuentaProvider></NextIntlClientProvider></body></html>;
+  return <html lang={idioma}><body data-administracion-medicion={navegadorAdministrador?'1':undefined} data-excluir-medicion={excluirMedicion?'1':undefined} data-permiso-conteo={permisoConteo(excluirMedicion)}><Script src="/panel-history.js" strategy="beforeInteractive"/>{vistaMovilLocal&&<Script src="/sg-native-bridge.js" strategy="afterInteractive"/>}{process.env.NODE_ENV==='development'&&process.env.SG_ENTORNO==='local'&&process.env.SG_QA_LOCAL==='1'&&<aside className="aviso-qa-local" role="status">{t('entornoPruebas')}</aside>}<FocoInteraccion/><RevelarScroll/><NextIntlClientProvider messages={textosPublicos}><SesionCuentaProvider iniciada={sesionIniciada}><ConfiguracionSitio contacto={contenido.contacto} imagenes={contenido.imagenes}><LimpiezaCompra/><ValidacionNativa/><DatosCatalogo datos={{...resumenCatalogo(catalogo),productos:consultarCatalogo(catalogo,new URLSearchParams()).productos}}><a className="saltar" href="#contenido">{t('saltar')}</a><Cabecera sesionIniciada={sesionIniciada} nombreCuenta={nombreCuenta} administrador={administradorCuenta}/>{sitioEnActualizacion()?<SitioEnActualizacion/>:children}<Pie/><AvisoFavoritos/><Medicion/><NieveNavidena/></DatosCatalogo></ConfiguracionSitio></SesionCuentaProvider></NextIntlClientProvider></body></html>;
 }
