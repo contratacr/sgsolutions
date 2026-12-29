@@ -32,6 +32,7 @@
     "test:produccion:smoke": "node scripts/testing/produccion-smoke.mjs",
     "local:cloudflare": "node --import tsx scripts/testing/cloudflare/local.mjs",
     "test:cloudflare": "playwright test --config playwright.cloudflare.config.ts",
+    "test:cambio": "node --conditions=react-server --import tsx scripts/testing/cloudflare/cambio.mjs",
     "test:datos": "node scripts/testing/datos.mjs",
     "verificar:estadisticas": "node scripts/verificar-esquema-estadisticas.mjs"
   },
