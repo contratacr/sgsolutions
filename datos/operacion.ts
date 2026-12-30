@@ -3,7 +3,8 @@
 // Fases: vacia → importando (nadie lee) → lista (copia completa, nadie la usa) → activa (solo con la orden «activar»).
 // Aparte, «abierta» se anota con la primera escritura sin pausa: desde ahí hay datos que Supabase no tiene y no se reimporta.
 import {operacionesCuentas,permitirAltaFactor} from './cuentas/operaciones';
-import {normalizar} from './conversion';
+import {FORMATO_ANTERIOR} from './cuentas/cripto';
+import {normalizar,normalizarFecha} from './conversion';
 import {insertarVarias,leerRegistros,porClave} from './escritura';
 import {tablas,type Fila,type Migracion} from './esquema';
 import type {Base,Respuesta} from './motor';
@@ -24,6 +25,7 @@ export const ORDEN_TABLAS:string[]=(()=>{
  Object.keys(tablas).forEach(poner);return orden;
 })();
 
+export interface Credencial{id:string;clave:string|null;factores:{id:string;nombre:string;secreto:string;creado_en:string}[]}
 export type Fase='vacia'|'importando'|'lista'|'activa';
 export interface Estado{fase:Fase;id?:string;avance?:Record<string,unknown>;diferencias?:number;/** ISO */terminada?:string;activada?:string;origen?:'supabase'|'restauracion';abierta?:boolean}
 /** Una copia más vieja no se activa: hay que importar de nuevo. */
@@ -124,6 +126,26 @@ const operaciones={
  exportar_historial(ctx:Contexto){return ctx.sql.exec('select id,usuario_id,rol_anterior,rol_nuevo,asignado_por,creado_en from historial_roles_clientes order by id').toArray();},
  /** Abre 30 minutos, por un solo uso, el alta del primer factor de un administrador (tras importar no hay otro que pueda). */
  permitir_factor(ctx:Contexto,a:{usuario:string}){if(estadoDe(ctx).fase==='importando')throw error('BASE_EN_IMPORTACION');permitirAltaFactor(ctx,{usuario:a.usuario});return true;},
+ /**
+  * Contraseña (hash bcrypt) y doble factor (ya cifrado con SG_CUENTAS_LLAVE) que cada cuenta tenía en Supabase.
+  * Solo completa lo que falta: nunca reemplaza una contraseña o un factor creados aquí. Devuelve conteos, sin valores.
+  */
+ credenciales(ctx:Contexto,a:{cuentas:Credencial[]}){
+  if(estadoDe(ctx).fase==='importando')throw error('BASE_EN_IMPORTACION');
+  let claves=0,factores=0,desconocidas=0;
+  for(const c of a.cuentas){
+   if(!ctx.sql.exec('select 1 as x from auth_users where id=? and deleted_at is null',c.id).toArray().length){desconocidas++;continue;}
+   if(c.clave){
+    if(!FORMATO_ANTERIOR.test(c.clave))throw error('CLAVE_FORMATO');
+    claves+=ctx.sql.exec('update auth_users set clave=? where id=? and clave is null returning 1 as x',c.clave,c.id).toArray().length;
+   }
+   if(!c.factores.length||ctx.sql.exec("select 1 as x from auth_mfa_factors where user_id=? and status='verified'",c.id).toArray().length)continue;
+   ctx.sql.exec('delete from auth_mfa_factors where user_id=?',c.id);
+   for(const f of c.factores){ctx.sql.exec("insert into auth_mfa_factors(id,user_id,status,nombre,secreto,created_at) values(?,?,'verified',?,?,?)",f.id,c.id,f.nombre,f.secreto,normalizarFecha(f.creado_en) as string);factores++;}
+   ctx.sql.exec('delete from auth_altas_factor where user_id=?',c.id);
+  }
+  return {claves,factores,desconocidas};
+ },
  archivo_registrar(ctx:Contexto,a:{bucket:string;ruta:string;bytes:number;tipo:string}){ctx.sql.exec('insert or replace into _sg_archivos values(?,?,?,?)',a.bucket,a.ruta,a.bytes,a.tipo);},
  archivo_olvidar(ctx:Contexto,a:{bucket:string;rutas:string[]}){for(const r of a.rutas)ctx.sql.exec('delete from _sg_archivos where bucket=? and ruta=?',a.bucket,r);}
 };

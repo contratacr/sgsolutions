@@ -83,7 +83,7 @@ Cada orden usa un `id` nuevo. Tras cambiar un secreto, espere un minuto y confir
 | 6 | Orden `comparar` | `resultado: "iguales"` |
 | 7 | `SG_DATOS` = `cloudflare` | El sitio dice «Estamos actualizando el sitio»: la base aún no está activa. Dura hasta el paso 8 |
 | 8 | Orden `activar`, antes de 2 horas del paso 5. Vuelve a comparar con Supabase antes de activar. Puede subirla antes del paso 7 para acortar la espera | `resultado: "activa"`; la tienda carga con precios y fotos |
-| 9 | Primera persona administradora: `/cuenta` → «¿Olvidó su contraseña?» → contraseña nueva. Orden `permitir-factor` con su uuid. Entrar en `/admin` y registrar el doble factor (30 minutos) | Ve el panel |
+| 9 | Orden `credenciales`; cada administrador entra con su contraseña y su código de siempre. Si no se usa, primera persona administradora: `/cuenta` → «¿Olvidó su contraseña?» → contraseña nueva. Orden `permitir-factor` con su uuid. Entrar en `/admin` y registrar el doble factor (30 minutos) | Ve el panel |
 | 10 | Revisar en pausa: catálogo, un producto, una foto, un pedido anterior por su enlace y en el panel, usuarios, estadísticas | Todo coincide con lo conocido |
 | 11 | **Decidir.** Si algo no convence, vuelva a Supabase (abajo). Si todo está bien, borrar `SG_PAUSA`: `npx wrangler secret delete SG_PAUSA` | Punto de no retorno |
 | 12 | Una compra real pequeña por SINPE y otra con tarjeta | Correos, panel y número de pedido nuevo |
@@ -108,7 +108,25 @@ Otro día se empieza de nuevo desde el paso 1: la base puede volver a copiarse m
 
 `src/lib/datos/cuenta-cliente.ts` ofrece `crearAuth` (equivale a `cliente.auth`) y `crearAuthAdmin` (equivale a `clienteGestionUsuarios()`). La aplicación los recibe desde `src/lib/datos/servidor.ts`. La IP de los límites sale solo de `cf-connecting-ip`, que Cloudflare siempre reescribe.
 
-Las contraseñas no se importan. Ante una credencial incorrecta, `/cuenta` y `/admin` explican a cualquiera, exista o no el correo, cómo crear una nueva.
+La importación no trae contraseñas ni doble factor. Se traen aparte con la orden `credenciales`, para que cada persona entre como siempre:
+
+1. Crear en Supabase la función temporal, que solo puede llamar la llave de servicio:
+
+```sql
+create function public.exportar_credenciales_cuentas() returns jsonb language sql stable security definer set search_path='' as $$
+ select coalesce(jsonb_agg(jsonb_build_object('id',u.id,'clave',u.encrypted_password,'factores',
+  (select coalesce(jsonb_agg(jsonb_build_object('id',f.id,'nombre',coalesce(f.friendly_name,''),'secreto',f.secret,'creado_en',f.created_at)),'[]'::jsonb)
+   from auth.mfa_factors f where f.user_id=u.id and f.status='verified' and f.factor_type='totp'))),'[]'::jsonb)
+ from auth.users u where u.deleted_at is null and u.encrypted_password like '$2%' $$;
+revoke all on function public.exportar_credenciales_cuentas() from public,anon,authenticated;
+grant execute on function public.exportar_credenciales_cuentas() to service_role;
+notify pgrst,'reload schema';
+```
+
+2. Orden `{"id":"credenciales-1","accion":"credenciales"}`. El resultado solo trae conteos. Completa lo que falta y nunca reemplaza una contraseña o un factor creados en la base nueva.
+3. Borrarla de inmediato: `drop function public.exportar_credenciales_cuentas();`
+
+Las contraseñas llegan como hash bcrypt y se renuevan a scrypt en el primer ingreso correcto; el secreto del doble factor se guarda cifrado con `SG_CUENTAS_LLAVE`. Sin esta orden, cada cuenta usa «¿Olvidó su contraseña?».
 
 Administradores importados: crean su contraseña con «¿Olvidó su contraseña?» en `/cuenta` y luego entran por `/admin`. A la primera persona se le abre el alta del doble factor con la orden `permitir-factor`; a las demás, otro administrador desde Usuarios → Administrar → «Autorizar la configuración».
 
@@ -141,6 +159,7 @@ Cada `id` se ejecuta una sola vez y deja `_operacion/resultados/<id>.json`. Si e
 | `comparar` | Compara con Supabase por bloques, sin escribir | No hay copia completa |
 | `activar` | Compara de nuevo y pone la base a servir, con versión nueva del catálogo | Falta la pausa, `SG_DATOS=cloudflare`, la copia `lista` con 0 diferencias y de menos de 2 horas, o una llave indispensable |
 | `permitir-factor` | `"usuario":"<uuid>"`: abre 30 minutos, por un solo uso, el alta del doble factor de ese administrador | Se está importando |
+| `credenciales` | Trae las contraseñas y el doble factor que cada cuenta tenía en Supabase (ver «Cuentas») | Se está importando, o falta `SG_CUENTAS_LLAVE` |
 | `restaurar` | Carga una copia de R2; ver `docs/respaldos.md` | Con la base nueva, falta la pausa |
 
 Si `activar` encuentra diferencias termina con `diferencias` y no activa: hay que importar otra vez, sin volver a Supabase.

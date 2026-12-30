@@ -1,4 +1,5 @@
 // Primitivas estándar de node:crypto (disponibles en Workers con nodejs_compat). Aquí no se inventa criptografía.
+import {compareSync} from 'bcryptjs';
 import {createCipheriv,createDecipheriv,createHash,createHmac,hkdfSync,randomBytes,randomInt,scrypt,timingSafeEqual} from 'node:crypto';
 /** Equivalente OWASP a N=2^17,p=1 usando solo 16 MB: un Worker tiene 128 MB en total. Los parámetros van junto al hash. */
 const N=16384,R=8,P=5,LARGO=32;
@@ -6,7 +7,17 @@ const derivar=(clave:string,sal:Buffer,n:number,r:number,p:number,largo:number)=
 export async function hashClave(clave:string){const sal=randomBytes(16);return `scrypt$${N}$${R}$${P}$${sal.toString('base64url')}$${(await derivar(clave,sal,N,R,P,LARGO)).toString('base64url')}`;}
 /** Hash de una clave aleatoria descartada: iguala el costo cuando la cuenta no existe o no tiene contraseña. */
 const senuelo=`scrypt$${N}$${R}$${P}$${'A'.repeat(22)}$${'A'.repeat(43)}`;
+/** Hash bcrypt que traían las cuentas de Supabase. Se reemplaza por scrypt en el primer ingreso correcto. */
+export const FORMATO_ANTERIOR=/^\$2[aby]\$(?:0[4-9]|1[0-2])\$[./A-Za-z0-9]{53}$/;
+export const esAnterior=(guardado:string|null|undefined):guardado is string=>!!guardado&&FORMATO_ANTERIOR.test(guardado);
+const senueloAnterior='$2a$10$'+'A'.repeat(21)+'O'+'A'.repeat(31);
+/** Siempre calcula un bcrypt: que una cuenta venga del sistema anterior no se nota por el tiempo. bcrypt solo mira 72 bytes. */
+export function verificarAnterior(clave:string,guardado:string|null|undefined){
+ const anterior=esAnterior(guardado),igual=compareSync(clave,anterior?guardado:senueloAnterior);
+ return igual&&anterior&&Buffer.byteLength(clave)<=72;
+}
 export async function verificarClave(clave:string,guardado:string|null|undefined){
+ if(esAnterior(guardado))return verificarAnterior(clave,guardado);
  const m=/^scrypt\$(\d{4,6})\$(\d{1,2})\$(\d{1,2})\$([\w-]{22})\$([\w-]{43})$/.exec(guardado??senuelo);
  if(!m)throw new Error('CLAVE_FORMATO');
  const esperado=Buffer.from(m[5],'base64url'),calculado=await derivar(clave,Buffer.from(m[4],'base64url'),+m[1],+m[2],+m[3],esperado.length);

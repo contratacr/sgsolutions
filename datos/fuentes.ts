@@ -1,6 +1,7 @@
 // De dónde se lee al importar y comparar: Supabase (REST, Auth y Storage) o una copia descifrada subida a R2.
 import {BUCKETS,listarR2,type R2} from '../src/lib/datos/archivos';
 import {tablas,type Fila} from './esquema';
+import type {Credencial} from './operacion';
 
 export interface Usuario{id:string;email:string|null;raw_user_meta_data:Record<string,unknown>;email_confirmed_at:string|null;last_sign_in_at:string|null;banned_until:string|null;created_at:string}
 export interface Identidad{sub:string;user_id:string;email:string|null;created_at:string}
@@ -14,6 +15,8 @@ export interface Fuente{
  descargar:((archivo:Archivo)=>Promise<ArrayBuffer>)|null;
  /** Se llama antes de vaciar la base: falla si la fuente está incompleta. */
  comprobar?():Promise<void>;
+ /** Solo Supabase, y solo mientras exista la función temporal de docs/migracion-cloudflare.md. */
+ credenciales?():Promise<Credencial[]>;
  /** Tablas con filas que el esquema de SQLite no conoce. */
  desconocidas():Promise<string[]>;
 }
@@ -70,6 +73,7 @@ export function fuenteSupabase(env:{SUPABASE_URL?:string;SUPABASE_SERVICE_ROLE_K
    for(const bucket of await (await api('storage/v1/bucket')).json() as {id:string}[])await recorrer(bucket.id);
    return lista;
   },
+  async credenciales(){return await (await api('rest/v1/rpc/exportar_credenciales_cuentas',{method:'POST',body:'{}'})).json() as Credencial[];},
   async descargar(a){return (await api(`storage/v1/object/${encodeURIComponent(a.bucket)}/${codificar(a.ruta)}`)).arrayBuffer();},
   async desconocidas(){
    const {definitions}=await (await api('rest/v1/')).json() as {definitions:Record<string,unknown>};

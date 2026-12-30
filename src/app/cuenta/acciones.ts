@@ -9,7 +9,6 @@ import { redirect } from 'next/navigation';
 import { crearClienteCuenta } from '@/lib/supabase/cuenta';
 import { correoCuenta, claveCuenta, registroCuenta, errorClaveCuenta } from '@/lib/cuenta-validacion';
 import {errorCuenta, solicitudCuenta, type ErrorCuenta} from '@/lib/cuenta-errores';
-import {usaCloudflare} from '@/lib/datos/origen';
 import {proveedoresCuenta} from '@/lib/supabase/proveedores-cuenta';
 
 export type EstadoAccesoCliente = ErrorCuenta | 'correoInvalido' | 'nombreInvalido' | 'inicio' | 'invalido' | 'noDisponible' | 'error' | 'credenciales' | 'confirmarCorreo' | 'aceptacionRequerida' | 'clavesDistintas' | 'claveCorta' | 'registroEnviado' | 'recuperacionEnviada' | 'confirmacionEnviada';
@@ -63,11 +62,7 @@ export async function accederCliente(_anterior: EstadoAccesoCliente, formulario:
   }
   if (modo !== 'login' || !z.string().min(1).max(128).safeParse(datos.clave).success) return 'invalido';
   const {error} = await solicitudCuenta(()=>cliente.auth.signInWithPassword({email:correo.data,password:String(datos.clave)}));
-  if (error) {
-    const motivo=errorCuenta(error,true);
-    // Las cuentas importadas no traen contraseña. El aviso sale siempre, exista o no el correo, para no revelarlo.
-    return motivo==='credenciales'&&usaCloudflare()?'credencialesClaveNueva':motivo;
-  }
+  if (error) return errorCuenta(error,true);
   const habilitada=await solicitudCuenta(()=>cliente.rpc('cuenta_habilitada'));
   if('data' in habilitada&&habilitada.data===false){await solicitudCuenta(()=>cliente.auth.signOut());return 'cuentaBloqueada';}
   (await cookies()).set('sg-retorno-compra','',{path:'/cuenta',maxAge:0});

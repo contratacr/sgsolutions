@@ -6,19 +6,20 @@
 import type {R2} from '../src/lib/datos/archivos';
 import {abreviar,comparar,type BaseRemota} from './comparar';
 import {CARPETA_RESTAURACION,fuenteRestauracion,fuenteSupabase} from './fuentes';
+import {crearLlaves} from './cuentas/cripto';
 import {revisarConfiguracion} from './configuracion';
 import {importar} from './importar';
 import {VIGENCIA_COPIA,type Estado} from './operacion';
 
 export const ORDEN='_operacion/orden.json';
-export interface Orden{id:string;accion:'importar'|'comparar'|'activar'|'estado'|'restaurar'|'permitir-factor';
+export interface Orden{id:string;accion:'importar'|'comparar'|'activar'|'estado'|'restaurar'|'permitir-factor'|'credenciales';
  /** uuid del administrador para permitir-factor; nunca su correo. */
  usuario?:string;secuencias?:Record<string,number>;permitirDiferencias?:boolean;confirmar?:string}
-export interface EntornoOrdenes{ARCHIVOS:R2;BASE_SG:{idFromName(n:string):unknown;get(id:never):unknown};SG_DATOS?:string;SG_PAUSA?:string;SUPABASE_URL?:string;SUPABASE_SERVICE_ROLE_KEY?:string}
+export interface EntornoOrdenes{ARCHIVOS:R2;BASE_SG:{idFromName(n:string):unknown;get(id:never):unknown};SG_DATOS?:string;SG_PAUSA?:string;SUPABASE_URL?:string;SUPABASE_SERVICE_ROLE_KEY?:string;SG_CUENTAS_LLAVE?:string}
 const INTENTOS=5;
 /** Una orden que espera un estado que no llega se descarta: que no se ejecute sola días después. */
 const VENCE_ORDEN=24*3600_000;
-const ACCIONES=['importar','comparar','activar','estado','restaurar','permitir-factor'];
+const ACCIONES=['importar','comparar','activar','estado','restaurar','permitir-factor','credenciales'];
 const UUID=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 /** Rechazos por el estado de la base, no por la orden: la orden se conserva y se vuelve a probar en el próximo cron. */
 const DE_ESTADO=['BASE_ACTIVA','BASE_NO_LISTA','BASE_CON_DIFERENCIAS','COPIA_VENCIDA','BASE_EN_IMPORTACION'];
@@ -31,6 +32,7 @@ function falta(env:EntornoOrdenes,orden:Orden,e:Estado,ahora:Date){
   case 'importar':return e.abierta?'BASE_ACTIVA':cloudflare&&fase==='activa'&&!pausa?'PAUSA_REQUERIDA':null;
   case 'restaurar':return cloudflare&&!pausa?'PAUSA_REQUERIDA':null;
   case 'comparar':return fase==='vacia'||fase==='importando'?'BASE_NO_LISTA':null;
+  case 'credenciales':return !env.SG_CUENTAS_LLAVE?'CONFIGURACION_INCOMPLETA':fase==='vacia'||fase==='importando'?'BASE_EN_IMPORTACION':null;
   case 'permitir-factor':return fase==='importando'?'BASE_EN_IMPORTACION':null;
   case 'activar':
    if(!pausa)return 'PAUSA_REQUERIDA';
@@ -87,6 +89,13 @@ export async function atenderOrden(env:EntornoOrdenes,{pedir=fetch,ahora=()=>new
   const previos=await intentos();
   if(previos>=INTENTOS){await terminar({error:'SIN_AVANCE'});return 'fallo';}
   await r2.put(marca,String(previos+1));
+  if(accion==='credenciales'){
+   const llaves=crearLlaves(env.SG_CUENTAS_LLAVE!),cuentas=(await fuenteSupabase(env,pedir).credenciales!()).map(c=>({...c,factores:c.factores.map(f=>{
+    const secreto=f.secreto.replace(/=+$/,'');if(!/^[A-Z2-7]{16,128}$/.test(secreto))throw new Error('FACTOR_FORMATO');
+    return {...f,secreto:llaves.cifrar(secreto,`totp:${f.id}`)};
+   })}));
+   await terminar({resultado:'credenciales',recibidas:cuentas.length,...await base.operar('credenciales',{cuentas}) as object});return 'hecho';
+  }
   if(accion==='comparar'||accion==='activar'){
    // Lo restaurado ya se comparó con su copia; Supabase no lo conoce.
    const informe=accion==='activar'&&estado.origen==='restauracion'?null:await comparar({base,fuente:fuenteSupabase(env,pedir),r2,supabaseUrl:env.SUPABASE_URL,...(accion==='activar'?{archivos:'lista' as const}:{})});

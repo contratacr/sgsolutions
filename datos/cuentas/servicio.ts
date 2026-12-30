@@ -1,5 +1,5 @@
 // Orquesta cuentas en el servidor: criptografía costosa, Google y correo fuera de la transacción; el resto, en operaciones.ts.
-import {crearLlaves,hashClave,iguales,nuevoCodigo,nuevoSecretoTotp,nuevoToken,pasoTotp,sha256,verificarClave} from './cripto';
+import {crearLlaves,hashClave,iguales,nuevoCodigo,nuevoSecretoTotp,nuevoToken,pasoTotp,sha256,verificarAnterior,verificarClave,esAnterior} from './cripto';
 import {correoCuenta,type CorreoCuenta,type PlantillaCuenta} from './correo';
 import {canjearCodigo,ErrorGoogle,urlGoogle,verificarIdToken,type ConfigGoogle} from './google';
 import {fechaTexto} from '../tipos';
@@ -109,15 +109,15 @@ export function crearServicioCuentas(c:ConfigCuentas){
    const r=bien(await llamar('cuentas_verificar_codigo',{correo,codigo:codigoHash(correo,codigo),registro,nueva:s.nueva,reglas:porRed('codigo-ip',ip,30,CUARTO),ajenos:[regla('codigo-ajeno',correo,10,HORA)]}));
    return {token:s.token,usuario:r.usuario};
   },
-  /** Siempre calcula dos scrypt completos (cuenta y registro pendiente), exista o no la cuenta. */
+  /** Siempre calcula un bcrypt y dos scrypt completos (cuenta y registro pendiente), exista o no la cuenta. */
   async ingresar(entrada:string,clave:unknown,{sesion,ip,navegador,registro:previo}:Previa):Promise<{token:string;usuario:import('./operaciones').UsuarioAuth}|{sinConfirmar:string}>{
    const correo=normalizarCorreo(entrada),red=redIp(ip),propio=conocido(navegador,correo);if(typeof clave!=='string'||!clave||clave.length>256)throw new ErrorCuentas('invalid_credentials');
    // Un navegador conocido solo gasta su propio cupo: los intentos de terceros no lo dejan afuera.
    const reglas=propio?[regla('ingreso-navegador',propio,8,CUARTO)]:[regla('ingreso-par',correo+' '+red,8,CUARTO),...(ip?.includes(':')&&!red.includes('.')?[regla('ingreso-par-48',correo+' '+redIp(ip,3),24,HORA)]:[]),...porRed('ingreso-ip',ip,30,CUARTO),regla('ingreso-cuenta',correo,50,HORA)];
    const p=bien(await llamar('cuentas_preparar_ingreso',{correo,reglas,registro:previo}));
-   const cuenta=await verificarClave(clave,p.clave),pendiente=await verificarClave(clave,p.pendiente),hash=cuenta?p.clave:pendiente?p.pendiente:null;
+   const vieja=verificarAnterior(clave,p.clave),nueva=await verificarClave(clave,esAnterior(p.clave)?null:p.clave),cuenta=vieja||nueva,pendiente=await verificarClave(clave,p.pendiente),hash=cuenta?p.clave:pendiente?p.pendiente:null;
    if(!p.usuario||!hash)throw new ErrorCuentas('invalid_credentials');
-   const s=sesionNueva(sesion),registro=secreto(),r=await llamar('cuentas_completar_ingreso',{usuario:p.usuario,clave:hash,nueva:s.nueva,registro:registro.hash,devolver:reglas.map(x=>x.clave)});
+   const s=sesionNueva(sesion),registro=secreto(),r=await llamar('cuentas_completar_ingreso',{usuario:p.usuario,clave:hash,nueva:s.nueva,registro:registro.hash,devolver:reglas.map(x=>x.clave),...(vieja?{renovada:await hashClave(clave)}:{})});
    if('error' in r&&r.error==='email_not_confirmed')return {sinConfirmar:registro.token};
    return {token:s.token,usuario:bien(r).usuario};
   },

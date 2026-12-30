@@ -39,6 +39,7 @@ async function supabase(m,req,u,cuerpo){
  const ruta=decodeURIComponent(u.pathname.slice(1)),json=()=>cuerpo.length?JSON.parse(cuerpo.toString()):{};
  const salida=(r,una,head)=>{if(r.error)return J(r.error,r.status);const h={};if(r.count!=null)h['content-range']='0-0/'+r.count;return J(head?undefined:r.data,200,h);};
  let q;
+ if(ruta==='rest/v1/rpc/exportar_credenciales_cuentas')return llave===SRV?J(m.credenciales??[]):J({},403);
  if((q=/^rest\/v1\/rpc\/(\w+)$/.exec(ruta))){const r=await m.b.llamar(q[1],json(),ident);return r.error?J(r.error,r.status):J(r.data??null);}
  if(ruta==='rest/v1/')return J({definitions:Object.fromEntries(ORDEN_TABLAS.map(t=>[t,{properties:{}}]))});
  if((q=/^rest\/v1\/(\w+)$/.exec(ruta))){

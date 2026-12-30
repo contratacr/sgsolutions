@@ -1,6 +1,7 @@
 // Ensayo del día del cambio (docs/migracion-cloudflare.md) con el Worker compilado y todos los servicios simulados:
 // pausa → tarjeta en curso que termina → copia → comparación → activación → ingreso de un administrador → vuelta a Supabase
 // sin pérdida → segundo intento → reapertura.   npm run test:cambio [-- --sin-compilar]
+import {hashSync} from 'bcryptjs';
 import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -90,10 +91,10 @@ try{
  const entrar=async(n,clave)=>n.accion('/admin','iniciarSesion',{correo:'admin@ejemplo.test',clave},'');
  const ingresar=async k=>{
   const jefe=persona('6.6.6.'+k),otro=persona('6.6.7.'+k),clave='Nueva!Clave'+k;correos=m.correos.length;
-  // Sin contraseña todavía: el mismo aviso para una cuenta importada y para un correo que no existe.
+  // Sin traer las credenciales: el mismo aviso para una cuenta importada y para un correo que no existe.
   const ingreso=(correo,ruta,accion,extra={})=>otro.accion(ruta,accion,{correo,clave:'Vieja!2345',...extra},'').then(r=>r.text());
-  assert.match(await ingreso('admin@ejemplo.test','/admin','iniciarSesion'),/errorClaveNueva/);assert.match(await ingreso('nadie@ejemplo.test','/admin','iniciarSesion'),/errorClaveNueva/);
-  for(const c of ['cliente@ejemplo.test','nadie@ejemplo.test'])assert.match(await ingreso(c,'/cuenta','accederCliente',{modo:'login'}),/credencialesClaveNueva/);
+  for(const c of ['admin@ejemplo.test','nadie@ejemplo.test'])assert.match(await ingreso(c,'/admin','iniciarSesion'),/:"error"/);
+  for(const c of ['cliente@ejemplo.test','nadie@ejemplo.test'])assert.match(await ingreso(c,'/cuenta','accederCliente',{modo:'login'}),/:"credenciales"/);
   // Recuperar: igual respuesta; en pausa solo llega el correo del administrador.
   for(const correo of ['cliente@ejemplo.test','nadie@ejemplo.test','admin@ejemplo.test'])assert.match(await (await jefe.accion('/cuenta','accederCliente',{modo:'recuperar',correo},'')).text(),/recuperacionEnviada/);
   const enviados=m.correos.slice(correos);assert.deepEqual(enviados.map(c=>c.to[0].email),['admin@ejemplo.test']);
@@ -126,7 +127,17 @@ try{
  await publicar(PAUSA);final=supabase();
  // Activa pero nunca abierta: se copia de nuevo sin más.
  await copiar(2);
- const jefe=await ingresar(2);
+ // Contraseña y doble factor que ya tenía en Supabase: entra igual que siempre, sin crear nada.
+ const previa='Anterior!2026',secretoPrevio='JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP',factorPrevio='00000000-0000-4000-8000-0000000000f1';
+ m.credenciales=[{id:id(1),clave:hashSync(previa,10).replace('$2b$','$2a$'),factores:[{id:factorPrevio,nombre:'SG Solutions',secreto:secretoPrevio,creado_en:'2026-10-01T10:00:00.123456+00:00'}]}];
+ const traidas=await orden({id:'credenciales-1',accion:'credenciales'});assert.deepEqual([traidas.resultado,traidas.recibidas,traidas.claves,traidas.factores,traidas.desconocidas],['credenciales',1,1,1,0]);
+ assert.doesNotMatch(JSON.stringify(traidas),/\$2a|JBSW|ejemplo/);
+ const jefe=persona('6.6.8.2');assert.match(await (await entrar(jefe,'Otra!Clave9')).text(),/:"error"/);
+ assert.match((await entrar(jefe,previa)).headers.get('x-action-redirect')??'',/doble-factor/);
+ assert.match(await texto(jefe,'/admin/doble-factor'),new RegExp(factorPrevio));
+ const conCodigo=await jefe.accion('/admin/doble-factor','verificarAutenticador',{factor:factorPrevio,codigo:codigoTotp(secretoPrevio)},'');assert.match(conCodigo.headers.get('x-action-redirect')??await conCodigo.text(),/\/panel/);
+ assert.match((await entrar(persona('6.6.8.3'),previa)).headers.get('x-action-redirect')??'',/doble-factor/,'también después de renovar el hash');
+ paso('contraseña y doble factor anteriores: el administrador entra sin crear nada');
  correos=m.correos.length;await publicar(CF);inicio=m.registro.length;
  assert.doesNotMatch(await texto(v,'/'),AVISO);
  const s3=await sinpe(persona('7.7.7.2'));assert.equal(s3.st,201,JSON.stringify(s3));

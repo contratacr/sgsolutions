@@ -153,14 +153,15 @@ const operaciones={
   const r=una<{clave:string}>(ctx,'select clave from auth_registros where user_id=? and clave is not null and vence_en>? order by secreto_hash=? desc,creado_en desc,rowid desc limit 1',u.id,ya(ctx),a.registro??'');
   return {clave:u.email_confirmed_at?u.clave:null,pendiente:r?.clave??null,usuario:u.id};
  },
- /** `clave` es el hash ya comprobado: si cambió mientras se calculaba, no entra. */
- cuentas_completar_ingreso(ctx:Contexto,a:{usuario:string;clave:string;nueva:NuevaSesion;registro:string;devolver:string[]}):Fallo|{usuario:UsuarioAuth}{
+ /** `clave` es el hash ya comprobado: si cambió mientras se calculaba, no entra. `renovada` reemplaza uno del sistema anterior. */
+ cuentas_completar_ingreso(ctx:Contexto,a:{usuario:string;clave:string;nueva:NuevaSesion;registro:string;devolver:string[];renovada?:string}):Fallo|{usuario:UsuarioAuth}{
   const u=usuarioPorId(ctx,a.usuario);if(!u)return {error:'invalid_credentials'};
   if(!u.email_confirmed_at||u.clave!==a.clave){
    // Demostró la clave de un registro: este navegador queda ligado a él y, si la cuenta no existía, podrá confirmarlo con el código.
    return ctx.sql.exec('update auth_registros set secreto_hash=? where user_id=? and clave=? returning 1 x',a.registro,u.id,a.clave).toArray().length?{error:'email_not_confirmed'}:{error:'invalid_credentials'};
   }
   if(vetado(ctx,u))return {error:'user_banned'};
+  if(a.renovada)ctx.sql.exec('update auth_users set clave=? where id=? and clave=?',a.renovada,u.id,a.clave);
   devolver(ctx,a.devolver);return entrar(ctx,u,'clave',a.nueva);
  },
  /**
